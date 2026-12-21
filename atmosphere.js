@@ -84,12 +84,21 @@ export function paving() {
   map.colorSpace = T.SRGBColorSpace;
   map.repeat.y = 4;
   map.anisotropy = 4;
+  const wet=surface(512,(c,n)=>{
+    c.fillStyle='#ccc';c.fillRect(0,0,n,n)
+    for(let i=0;i<40;i++){
+      c.fillStyle='#24404c';c.beginPath()
+      c.ellipse(rand()*n,rand()*n,12+rand()*54,6+rand()*18,rand()*.56,0,pi*2);c.fill()
+    }
+    weather(c,n,18)
+  })
+  wet.repeat.copy(map.repeat)
   return new T.MeshStandardMaterial({
     map,
-    bumpMap: map,
+    normalMap:relief(map,1.6),
     bumpScale: 0.11,
     roughness: 0.81,
-    roughnessMap: map,
+    roughnessMap: wet,
     metalness: 0.17,
   });
 }
@@ -254,4 +263,37 @@ export function lighting(scene, renderer) {
         0.26 * T.MathUtils.smoothstep(cam.position.z - m.position.z, 6, 15);
     });
   };
+}
+
+// Bake a tangent-space normal map once from tileable canvas height samples.
+export function relief(map,strength){
+ const src=map.image,w=src.width,h=src.height
+ const data=src.getContext('2d').getImageData(0,0,w,h).data
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
+ const c=canvas.getContext('2d'),out=c.createImageData(w,h)
+ const read=(x,y)=>data[4*(((y+h)%h)*w+(x+w)%w)]/255
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ const dx=strength*(read(x-1,y)-read(x+1,y)),dy=strength*(read(x,y+1)-read(x,y-1))
+ const k=127/Math.hypot(dx,dy,1),i=4*(y*w+x)
+ out.data[i]=128+k*dx;out.data[i+1]=128+k*dy;out.data[i+2]=128+k;out.data[i+3]=255
+ }
+ c.putImageData(out,0,0)
+ const tex=new T.CanvasTexture(canvas);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.copy(map.repeat)
+ return tex
+}
+export function weathered(type){
+ const map=surface(512,(c,n)=>{
+ c.fillStyle=type==='roof'?'#a5abb2':type==='red'?'#ebc2a3':'#ae9682';c.fillRect(0,0,n,n)
+ for(let i=0;i<2200;i++){
+ const x=rand()*n,y=rand()*n
+ c.fillStyle=i%2?'#14111833':'#fff1d326'
+ c.fillRect(x,y,1+rand()*2,rand()*86)
+ if(type==='roof'&&y<90+32*Math.sin(x*.058)){
+ c.fillStyle='#8da93899';c.beginPath();c.arc(x,y,rand()*11,0,pi*2);c.fill()
+ }
+ if(type==='red'&&(x<28||y<19)&&i%3===0){c.fillStyle='#fff1b6';c.fillRect(x,y,rand()*9,rand()*16)}
+ }
+ weather(c,n,36)
+ })
+ return {map,normalMap:relief(map,.48),roughnessMap:map,roughness:type==='red'?.47:.86}
 }

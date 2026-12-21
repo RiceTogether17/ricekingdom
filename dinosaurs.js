@@ -1,3 +1,4 @@
+import {relief} from "./atmosphere.js"
 import * as T from "three";
 import { ball, group, box, batch, texture, pi, rand, mesh } from "./models.js";
 import {
@@ -47,9 +48,9 @@ function hide(boss) {
       c.fill();
     }
   });
-  m.bumpMap = scales;
+  m.normalMap=relief(scales,.68);m.roughnessMap=scales;
   m.bumpScale = 0.021;
-  m.roughness = 0.45;
+  m.roughness = 0.79;
   return finish(m, 0.29);
 }
 function fang(g, x, y, z, dir, size) {

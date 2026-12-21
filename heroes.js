@@ -1,3 +1,4 @@
+import {relief} from "./atmosphere.js"
 import * as T from "three";
 import {
   mesh,
@@ -95,7 +96,7 @@ function riceBody(g, giri) {
     c.fillStyle = shadow;
     c.fillRect(390, 239, 244, 220);
   });
-  skin.bumpMap = grains;
+  skin.normalMap=relief(grains,.35);skin.roughnessMap=grains;skin.emissive.set(0x291912);
   skin.bumpScale = 0.024;
   skin.roughness = 0.54;
   finish(skin, 0.33);
@@ -210,7 +211,7 @@ function headband(g) {
       c.fillRect(0, i, 512, 1);
     }
   });
-  band.bumpMap = weave.map;
+  weave.map.colorSpace=T.NoColorSpace;band.normalMap=relief(weave.map,.4);band.roughnessMap=weave.map;
   band.bumpScale = 0.002;
   const wrap = sculpt(
     g,
