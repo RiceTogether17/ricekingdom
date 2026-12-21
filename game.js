@@ -1,3 +1,4 @@
+import {quality,levels,pick,detect,select,adapt,textures} from "./quality.js";
 import { gallery } from "./gallery.js";
 import { dino, poseDino } from "./dinosaurs.js";
 import { hero, poseHero } from "./heroes.js";
@@ -8,16 +9,22 @@ import { village } from "./village.js";
 import { create, goal, step, coins, open, clamp } from "./quest.js";
 const el = (id) => document.getElementById(id);
 const canvas = el("view");
-const context = canvas.getContext("webgl2", { antialias: true, alpha: false });
+const progress=async value=>{el('progress').value=value;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}
+async function launch(){
+await progress(14)
+const context = canvas.getContext("webgl2", { antialias: false, alpha: false });
 if (!context) {
-  el("start").textContent = "Please open in a WebGL 2 browser";
+  el("loading").textContent = "Use a browser with WebGL 2.";
   throw Error("WebGL 2 unavailable");
 }
+detect(context);
 const renderer = new T.WebGLRenderer({ canvas, context });
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(46, 1, 0.1, 145);
 const illuminate = lighting(scene, renderer);
+await progress(32);
 const { petals, arch } = village(scene);
+await progress(62);
 const riku = hero(scene),
   giri = hero(scene, true),
   foes = [dino(scene, false), dino(scene, true)];
@@ -155,42 +162,33 @@ function emit(type, pos) {
       };
     }
 }
-// Change only the WebGL backing buffer, keeping touch targets at CSS size.
-// Require sustained slow frames before reducing resolution.
-let renderScale = 1,
-  slow = 0,
-  fast = 0;
-function adapt(ms) {
-  slow = ms > 37 ? slow + 1 : 0;
-  fast = ms < 20 ? fast + 1 : 0;
-  if ((slow > 20 && renderScale > 0.7) || (fast > 210 && renderScale < 1)) {
-    renderScale =
-      slow > 20
-        ? Math.max(0.7, renderScale - 0.15)
-        : Math.min(1, renderScale + 0.15);
-    slow = fast = 0;
-    resize();
-  }
-}
+let applied=-1
 function resize() {
+ if(applied!==quality.tier){
+ applied=quality.tier
+ textures(scene)
+ el("settings").options[0].textContent="Auto · "+levels[applied]
+ }
   cam.aspect = innerWidth / innerHeight;
   portrait = cam.aspect < 1;
   cam.fov = portrait ? 56 : 46;
   cam.updateProjectionMatrix();
   renderer.setPixelRatio(
-    renderScale *
+    quality.scale *
       Math.min(
         1.6,
         devicePixelRatio,
-        Math.sqrt(1420000 / (innerWidth * innerHeight)),
+        Math.sqrt(pick(quality.software?220000:520000,950000,1600000) / (innerWidth * innerHeight)),
       ),
   );
   renderer.setSize(innerWidth, innerHeight, false);
 }
+await progress(78)
+el("settings").onchange=e=>{select(e.target.value,context);resize()}
 resize();
 addEventListener("resize", () => {
   resize();
-  draw(0);
+  if(!document.hidden)draw(0);
 });
 function resetInput() {
   keys.clear();
@@ -429,17 +427,36 @@ function draw(dt) {
   illuminate(cam, time, q, title, impact);
   renderer.render(scene, cam);
 }
+renderer.info.autoReset=false
+const stats=window.riceStats={calls:0,quality:"",triangles:0}
+let raf=0
 function frame(now) {
+ if(document.hidden)return
+ renderer.info.reset()
   const dt = Math.min(0.088, (now - previous) / 1000);
   previous = now;
   if (mode === "play" || mode === "title" || mode === "cast") {
     time += dt;
+    if(adapt(dt*1000))resize();
     if (mode === "play") {
-      adapt(dt * 1000);
       update(dt);
     }
     draw(dt);
   }
-  requestAnimationFrame(frame);
+ stats.calls=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;stats.quality=levels[quality.tier]
+ raf=requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame);
+await progress(91)
+draw(0)
+await progress(100)
+el('loading').hidden=true
+el('cover').hidden=false
+document.addEventListener("visibilitychange",()=>{
+ cancelAnimationFrame(raf)
+ if(document.hidden){if(mode==="play")screen("pause");resetInput();return}
+ previous=performance.now();raf=requestAnimationFrame(frame)
+})
+previous=performance.now()
+raf=requestAnimationFrame(frame)
+}
+launch().catch(error=>{console.error(error);el("loading").textContent="Could not load. Try a browser with WebGL 2."})
