@@ -1,17 +1,9 @@
+import { gallery } from "./gallery.js";
+import { dino, poseDino } from "./dinosaurs.js";
+import { hero, poseHero } from "./heroes.js";
 import { lighting, glowMap } from "./atmosphere.js";
 import * as T from "three";
-import {
-  hero,
-  dino,
-  group,
-  tube,
-  mesh,
-  ball,
-  box,
-  pi,
-  gold,
-  dark,
-} from "./models.js";
+import { group, tube, mesh, ball, box, pi, gold, dark } from "./models.js";
 import { village } from "./village.js";
 import { create, goal, step, coins, open, clamp } from "./quest.js";
 const el = (id) => document.getElementById(id);
@@ -207,12 +199,22 @@ function resetInput() {
   stick.id = null;
   el("stick").style.transform = "none";
 }
+const cast = gallery([riku, giri, ...foes], scene, renderer);
+el("meet").onclick = () => {
+  screen("cast");
+  cast.open();
+};
+el("backCast").onclick = () => {
+  cast.close();
+  screen("title");
+  el("meet").focus();
+};
 function screen(to) {
   resetInput();
   mode = to;
   el("cover").hidden = to !== "title";
   el("hud").hidden = to !== "play";
-  el("panel").hidden = to === "title" || to === "play";
+  el("panel").hidden = to === "title" || to === "play" || to === "cast";
   if (to === "pause" || to === "lost" || to === "won") {
     el("title").textContent = {
       pause: "Adventure paused",
@@ -255,6 +257,11 @@ addEventListener("blur", () => {
 });
 addEventListener("keydown", (e) => {
   if (e.repeat) return;
+  if (mode === "cast") {
+    if (e.code === "Escape") el("backCast").click();
+    else cast.key(e.code);
+    return;
+  }
   if (e.code === "Escape") {
     if (mode === "play") screen("pause");
     else if (mode === "pause") begin();
@@ -339,27 +346,33 @@ function update(dt) {
   el("tip").textContent = active?.phase === "charge" ? "Jump!" : q.tip;
 }
 function draw(dt) {
+  if (mode === "cast") {
+    cast.draw(time, dt);
+    return;
+  }
   const title = mode === "title";
-  const bob = Math.sin(time * 3);
   riku.root.position.set(q.x, q.y, q.z);
   if (title)
-    giri.root.position.set(portrait ? 1.51 : -1.42, 0, portrait ? 6.44 : 6.98);
+    giri.root.position.set(portrait ? 1.51 : -1.48, 0, portrait ? 6.44 : 6.98);
   else giri.root.position.set(2, 0, 6.4);
   giriShadow.position.set(giri.root.position.x, 0.062, giri.root.position.z);
-  giri.root.rotation.y = title && !portrait ? 0.47 : -0.62;
+  giri.root.rotation.y = title ? (portrait ? -0.4 : 0.18) : -0.62;
 
-  riku.root.rotation.y = title ? -0.31 : q.angle;
-  riku.body.position.y = 0.021 * bob;
-  riku.body.rotation.z = 0.07 * Math.sin(q.walk);
-  riku.feet.forEach((f, i) => {
-    f.position.z = 0.057 + (i ? 1 : -1) * Math.sin(q.walk) * 0.18;
-  });
+  const turn = q.angle - riku.root.rotation.y;
+  riku.root.rotation.y = title
+    ? -0.31
+    : q.swing > 0.12
+      ? q.angle
+      : riku.root.rotation.y +
+        Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 22));
+  poseHero(riku, q, time, dt);
+  poseHero(giri, null, time, dt);
   riku.blade.visible = q.swing > 0.112;
+  riku.grip.visible = !riku.blade.visible;
   riku.blade.rotation.y = (0.257 - q.swing) * 9;
   riku.body.rotation.x =
     q.inv > 0.94 ? -0.23 * Math.sin((1.24 - q.inv) * 10) : 0;
   shade.position.set(q.x, 0.061, q.z);
-  giri.body.position.y = -0.028 * bob;
   gate.visible = !open(q) && !title;
   grains.forEach((m, i) => {
     m.visible = !title && !q.collected.has(i);
@@ -367,17 +380,16 @@ function draw(dt) {
     m.position.y = 1 + Math.sin(time * 3 + i) * 0.11;
   });
   bell.visible = !q.foes[1].hp;
-  bell.position.y = 1.39 + bob * 0.162;
+  bell.position.y = 1.39 + Math.sin(time * 3) * 0.162;
   foes.forEach((f, i) => {
     const e = q.foes[i],
       r = rings[i],
       alive = e.hp > 0;
     r.shadow.visible = f.root.visible = alive;
     r.shadow.position.set(e.x, 0.064, e.z);
+    poseDino(f, e, time, dt);
     f.root.position.set(e.x, e.flash * 0.89, e.z);
     f.root.rotation.y = Math.atan2(q.x - e.x, q.z - e.z);
-    f.body.position.y = Math.sin(time * 4) * 0.041;
-    f.body.rotation.x = e.phase === "charge" ? -0.265 : e.flash * 0.87;
     r.g.visible = alive && e.phase === "charge";
     r.g.position.set(e.x, 0, e.z);
     r.inner.scale.setScalar(1 - e.time / (i ? 0.88 : 1.16));
@@ -420,7 +432,7 @@ function draw(dt) {
 function frame(now) {
   const dt = Math.min(0.088, (now - previous) / 1000);
   previous = now;
-  if (mode === "play" || mode === "title") {
+  if (mode === "play" || mode === "title" || mode === "cast") {
     time += dt;
     if (mode === "play") {
       adapt(dt * 1000);

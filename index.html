@@ -421,11 +421,80 @@
           max-width: 80%;
         }
       }
+      #meet,
+      #backCast {
+        position: absolute;
+        right: 3vw;
+        top: max(12px, env(safe-area-inset-top));
+        padding: 0.68em 1.1em;
+        font-size: clamp(12px, 1.4vw, 18px);
+        border-radius: 4px;
+        background: #101622e0;
+        border: 1px solid #ebc287;
+      }
+      #gallery {
+        touch-action: none;
+        cursor: grab;
+      }
+      #gallery:active {
+        cursor: grabbing;
+      }
+      #gallery header {
+        position: absolute;
+        top: 4%;
+        text-align: center;
+      }
+      #castName {
+        font:
+          500 clamp(19px, 5.6vh, 48px) Georgia,
+          serif;
+        color: #ffdf9e;
+        letter-spacing: 0.035em;
+      }
+      #gallery nav {
+        position: absolute;
+        bottom: 4%;
+        display: flex;
+        align-items: center;
+        gap: 1.3em;
+        font-size: clamp(12px, 2.5vh, 18px);
+        color: #efdaba;
+      }
+      #gallery nav button {
+        width: 44px;
+        height: 44px;
+        border: 1px solid #cdad7d;
+        background: #111722b0;
+        font-size: 23px;
+      }
+      @media (max-width: 600px) {
+        #gallery header {
+          top: 12%;
+        }
+        #castName {
+          font-size: 27px;
+        }
+        #meet {
+          top: 9px;
+          padding: 0.48em 0.72em;
+        }
+      }
+      @media (max-height: 420px) {
+        #gallery nav {
+          bottom: 1%;
+          gap: 0.4em;
+        }
+        #gallery nav button {
+          width: 36px;
+          height: 36px;
+        }
+      }
     </style>
   </head>
   <body>
     <canvas id="view"></canvas>
     <section id="cover">
+      <button id="meet">Characters</button>
       <main>
         <small>◆ &nbsp; SAMURICE &nbsp; ◆</small>
         <h1>RICE<br /><span>KINGDOM</span></h1>
@@ -437,6 +506,14 @@
           J to slash
         </p>
       </main>
+    </section>
+    <section id="gallery" hidden aria-label="Character gallery">
+      <header><div id="castName" aria-live="polite"></div></header>
+      <button id="backCast">Back</button>
+      <nav>
+        <button id="prevCast" aria-label="Previous character">‹</button>Drag to
+        rotate<button id="nextCast" aria-label="Next character">›</button>
+      </nav>
     </section>
     <div id="hud" hidden>
       <div id="bar">

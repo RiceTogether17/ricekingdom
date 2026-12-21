@@ -27,3 +27,9 @@ Move close to Giri to see his tip button. Slash within reach of a dinosaur to tu
 - `quest.js` contains the game rules and can run independently of the renderer.
 
 This first playable chapter has a fixed-direction follow camera, one short route, two encounters and a replay screen. Progress lasts for one attempt. Models and animations are procedural. There are no accounts, analytics or remote saves.
+
+## Characters
+
+Choose **Characters** on the title screen. Drag horizontally to rotate each character or vertically to tilt the view. Select the arrows to change characters. Back or Escape returns to the village title.
+
+The gallery reuses the four gameplay models. `sculpture.js` builds curved surfaces from cross sections. `heroes.js` and `dinosaurs.js` define their materials, joints and poses. `gallery.js` handles the turntable and studio lighting. Keep independently moving joints outside static batches.
