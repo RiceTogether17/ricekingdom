@@ -1,3 +1,4 @@
+import {pick} from "./quality.js";
 import {relief} from "./atmosphere.js"
 import * as T from "three";
 import {
@@ -117,8 +118,8 @@ function riceBody(g, giri) {
       [1.677, 0.185, 0.16],
       [1.692, 0, 0],
     ],
-    76,
-    55,
+    pick(60,88,116),
+    pick(42,64,80),
     ([x, y, z], a, t) => {
       const r =
         1 +
@@ -128,9 +129,9 @@ function riceBody(g, giri) {
     },
   );
 }
-function rikuFace(g) {
+function rikuFace(g,body,eyes) {
   for (const s of [-1, 1]) {
-    const eye = group(g, s * 0.222, 1.043, 0.547);
+    const eye = group(body, s * 0.222, 1.043, 0.547);
     eye.rotation.y = s * 0.24;
     for (const [r, c, z] of [
       [0.104, 0x688144, 0],
@@ -164,6 +165,7 @@ function rikuFace(g) {
       ],
       0.007,
     );
+    batch(eye); eyes.push(eye);
   }
   line(
     g,
@@ -574,7 +576,7 @@ export function hero(scene, giri = false) {
   let grip;
   if (giri) giriFace(solid);
   else {
-    rikuFace(solid);
+    rikuFace(solid,body,eyes);
     headband(solid);
     banknote(solid);
     grip = buildKatana(body, blade);
@@ -648,10 +650,16 @@ export function poseHero(actor, q, t, dt) {
   actor.eyes.forEach(
     (e) =>
       (e.scale.y =
-        0.089 * (1 - 0.94 * Math.pow(Math.max(0, Math.cos(t * 1.91)), 120))),
+        (actor.grip ? 1 : 0.089) * (1 - 0.94 * Math.pow(Math.max(0, Math.cos(t * 1.91 + (actor.grip ? 2 : 1))), pick(76,100,120)))),
   );
+  if(actor.air && !airborne) actor.landing=1;
+  actor.air=airborne;
+  const land=actor.landing??0;
+  const press=pick(.08,.12,.15)*land*Math.cos((1-land)*5)-.048*airborne;
+  actor.body.scale.set(1+press*.5,1-press,1+press*.5);
+  actor.landing=Math.max(0,land-dt*4);
   actor.tails.forEach((tie, i) => {
     tie.rotation.y = -0.63 - 0.46 * actor.run + 0.11 * Math.sin(t * 5 + i);
-    tie.rotation.z = 0.14 * Math.sin(t * 6 + i);
+    tie.rotation.z = pick(.11,.15,.19) * Math.sin(t * (6+actor.run*6) + i) + .22*airborne - .28*land;
   });
 }
