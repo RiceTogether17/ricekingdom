@@ -1,3 +1,5 @@
+import {festival, wetLane, lilies} from "./festival.js";
+import {pick} from "./quality.js";
 import * as T from "three";
 import {
   group,
@@ -14,23 +16,24 @@ import {
   paint,
   texture,
 } from "./models.js";
-import { paving, fibres, glowMap } from "./atmosphere.js";
-const red = 0x8f2718,
+import { paving, fibres, glowMap,weathered } from "./atmosphere.js";
+const red = 0xc3361b,
   wood = 0x542d23,
   roof = 0x203341,
   grass = 0x314234;
 const bark = fibres();
+const timber=weathered("bark")
 for (const colour of [wood, roof, red, 0x623124, 0x773c28]) {
   const m = paint(colour);
-  m.map = bark;
-  m.bumpMap = bark;
-  m.bumpScale = 0.042;
+  Object.assign(m,colour===red?weathered("red"):colour===roof?weathered("roof"):timber);
+  if(colour===red)m.emissive.set(0x590b02)
+  if(colour===roof)m.color.set(0x466069)
 }
 const paper = new T.MeshBasicMaterial({ color: 0xffcb64 });
 const halos = glowMap();
 const flame = new T.SpriteMaterial({
   map: halos,
-  color: 0xff8424,
+  color: 0xff6010,
   transparent: true,
   opacity: 0.96,
   blending: T.AdditiveBlending,
@@ -64,6 +67,8 @@ const leaves = texture(256, 256, (c) => {
     c.fill();
   }
 });
+leaves.emissiveMap=leaves.map;
+leaves.emissive.setRGB(.48,.12,.025);
 leaves.side = T.DoubleSide;
 leaves.transparent = false;
 leaves.alphaTest = 0.42;
@@ -131,12 +136,12 @@ function lantern(g, x, z) {
   tube(g, paper, x, 1.645, z, 0.31, 0.586, 0.31, 8);
   const halo = new T.Sprite(flame);
   halo.position.set(x, 1.645, z + 0.42);
-  halo.scale.setScalar(2.85);
+  halo.scale.setScalar(3.95);
   g.parent.add(halo);
   mesh(g, new T.PlaneGeometry(5.8, 5.8), pool, x, 0.045, z).rotation.x =
     -pi / 2;
   for (let i = 0; i < 4; i++)
-    tube(g, wood, x, 1.42 + i * 0.13, z, 0.312, 0.017, 0.312, 8);
+    tube(g, wood, x, 1.42 + i * 0.13, z, 0.318, 0.012, 0.318, 8);
   tube(g, roof, x, 2.046, z, 0.081, 0.266, 0.49, 8);
   for (let j = 0; j < 4; j++)
     tube(
@@ -228,6 +233,9 @@ function gate(g, z) {
 export function village(scene) {
   const g = group(scene);
   const pavingMat = paving();
+  const lanterns=festival(scene);
+  const flowers=lilies(scene);
+  wetLane(pavingMat);
   for (let i = 0; i < 38; i++) {
     const x = ((i % 19) - 9) * 4.7,
       z = -43 - rand() * 15;
@@ -239,14 +247,28 @@ export function village(scene) {
       pos.setZ(j, pos.getZ(j) + Math.cos(y * 0.64) * 0.76);
     }
     peak.computeVertexNormals();
-    mesh(g, peak, 0x233644, x, 1, z);
+    mesh(g, peak, 0x15283d, x, -7, z);
   }
   const water = new T.MeshStandardMaterial({
     color: 0x1e4c54,
-    bumpMap: bark,
+    bumpMap: bark.clone(),
     bumpScale: 0.097,
     roughness: 0.21,
   });
+  water.bumpMap.repeat.set(32,96)
+  water.metalness=.44
+  const ripple={value:0}
+  water.onBeforeCompile=s=>{
+    s.uniforms.ripple=ripple
+    s.fragmentShader='uniform float ripple;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 w=(vec4(vViewPosition,0.)*viewMatrix).xyz;
+      vec2 river=cameraPosition.xz-w.xz;
+      float r=sin(river.y*26.+ripple)*.12+sin(river.y*42.-ripple)*.07;
+      float light=exp(-4.*abs(abs(river.x+r)-3.34));
+      outgoingLight+=vec3(1.,.35,.08)*light*(.32+r);
+      #include <opaque_fragment>
+    `)
+  }
   box(g, water, 0, -0.53, -7, 90, 0.18, 90);
   for (const z of [6, -22]) {
     box(g, 0x413634, 0, -1.04, z, 20, 1.88, 22);
@@ -313,9 +335,16 @@ export function village(scene) {
       }
     }
   }
-  for (const s of [-1, 1])
-    for (let i = 0; i < 4; i++)
-      house(g, s * 7.66, [11, 2, -15, -25][i], 1 + (i % 2));
+  const updateStreet=streets(scene)
+  for(const x of [-12,15,-21]){
+    const z=-38-Math.abs(x)*.21
+    for(let i=0;i<6;i++){
+      const radius=5.6-i*.56
+      box(g,0x24354a,x,3+i*2.5,z,radius,2.7,radius)
+      mesh(g,new T.ConeGeometry(radius,2.4,4),0x14243a,x,4.75+i*2.5,z).rotation.y=pi/4
+    }
+    tube(g,0x14243a,x,19,z,.03,5,.26)
+  }
   house(g, 0, -32, 4);
   for (let i = 0; i < 18; i++)
     box(
@@ -329,8 +358,16 @@ export function village(scene) {
       0.324,
     );
   for (let s of [-1, 1]) {
-    for (let i = 0; i < 5; i++)
-      box(g, red, s * 2.25, 0.48, -5 - i * 1.5, 0.154, 1.06, 0.154);
+    for (let i = 0; i < 5; i++) {
+      const x=s*2.25,z=-5-i*1.5
+      box(g, red, x, 0.48, z, 0.154, 1.06, 0.154)
+      tube(g, gold, x, 1.02, z, .122, .056, .122, 8)
+      tube(g, roof, x, 1.12, z, .023, .16, .13, 8)
+    }
+    for(let i=0;i<20;i++)
+      box(g, red, s*2.25,.45,-5.15-i*.3,.074,.68,.074)
+    box(g, red, s*2.25,.18,-8,.18,.11,6.15)
+    box(g, gold, s*2.25,.93,-8,.172,.034,6.15)
     box(g, red, s * 2.25, 0.838, -8, 0.197, 0.152, 6.15);
   }
   const arch = group(scene);
@@ -349,24 +386,6 @@ export function village(scene) {
       0.024,
       0.083,
     );
-  for (let i = 0; i < 190; i++) {
-    const x = (rand() < 0.5 ? 1 : -1) * (2.76 + rand() * 3.01),
-      z = rand() * 16 - 4.6;
-    for (let j = 0; j < 3; j++)
-      tube(
-        g,
-        j === 1 ? 0x435138 : 0x73723e,
-        x + j * 0.052,
-        0.105,
-        z,
-        0.007,
-        0.28,
-        0.053,
-        3,
-      ).rotation.z = (1 - j) * 0.43;
-    if (i % 3 === 0)
-      ball(g, i % 2 ? cream : 0xaf4c26, x, 0.31, z, 0.1, 0.09, 0.1, true);
-  }
   for (let i = 0; i < 5; i++) {
     const ring = mesh(
       g,
@@ -392,6 +411,7 @@ export function village(scene) {
     ).rotation.y = a;
   }
   // Moonlit silvergrass at the outer edges of each safe path.
+  const tufts=new T.Group()
   const blade = new T.ConeGeometry(0.043, 1, 3);
   for (const z of [6, -22])
     for (const side of [-1, 1]) {
@@ -401,7 +421,7 @@ export function village(scene) {
         const height = 0.21 + rand() * 0.48;
         for (let j = -1; j <= 1; j++) {
           const m = mesh(
-            g,
+            tufts,
             blade,
             j ? 0x6d7139 : 0x979153,
             x,
@@ -412,51 +432,76 @@ export function village(scene) {
           m.rotation.z = j * 0.43 + rand() * 0.4;
         }
         if (i % 3 === 0) {
-          const plume = mesh(g, blade, 0xead29f, x + 0.14, height, pz);
+          const plume = mesh(tufts, blade, 0xead29f, x + 0.14, height, pz);
           plume.scale.set(0.67, 0.33, 0.67);
           plume.rotation.z = -0.27;
         }
       }
     }
+  const wind=meadow(scene,blade,tufts.children)
   batch(g);
+  // Bake contact occlusion into static vertices at the foot of vertical
+  // surfaces and under eaves. No full-screen depth pass on mobile.
   for (const o of g.children) {
+    if(o.material.isMeshStandardMaterial && o.material!==water && o.material!==pavingMat){
+      const {position,normal}=o.geometry.attributes
+      const tint=new T.BufferAttribute(new Uint8Array(position.count*3),3,true)
+      for(let k=0;k<position.count;k++){
+        const down=Math.max(0,-normal.getY(k))
+        const base=1-T.MathUtils.smoothstep(position.getY(k),0,.86)
+        const light=1-pick(.21,.29,.34)*Math.max(down,base*(1-Math.abs(normal.getY(k))))
+        tint.setXYZ(k,light,light,light)
+      }
+      o.geometry.setAttribute('color',tint)
+      o.material=o.material.clone()
+      o.material.vertexColors=true
+    }
     o.castShadow =
       o.material !== pool && o.material !== paper && o.material !== water;
     o.receiveShadow = true;
   }
   // A single point cloud adds drifting fireflies along the banks.
-  const motes = new T.BufferGeometry(),
-    positions = [];
-  for (let i = 0; i < 380; i++) {
-    positions.push((rand() - 0.5) * 13, rand() ** 2 * 4, rand() * 43 - 31);
+  const dust=new T.InstancedMesh(new T.PlaneGeometry(.21,.21),new T.MeshBasicMaterial({
+    map:halos,color:0xffcc68,transparent:true,depthWrite:false,blending:T.AdditiveBlending
+  }),380)
+  for(let i=0;i<380;i++)
+    dust.setMatrixAt(i,new T.Matrix4().makeTranslation((rand()-.5)*13,rand()**2*4,rand()*43-31))
+  scene.add(dust)
+  const leaf=new T.Shape()
+  leaf.moveTo(0,-.07)
+  for(let i=0;i<=8;i++){
+    const a=(i-4)*.64,r=i%2?.025:.064
+    leaf.lineTo(Math.sin(a)*r,Math.cos(a)*r)
   }
-  motes.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-  const dust = new T.Points(
-    motes,
-    new T.PointsMaterial({
-      color: 0xffcb78,
-      size: 0.156,
-      map: halos,
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-    }),
-  );
-  scene.add(dust);
+  leaf.closePath()
   const petals = new T.InstancedMesh(
-    new T.CircleGeometry(0.044, 6),
+    new T.ShapeGeometry(leaf),
     new T.MeshBasicMaterial({ color: 0xff963c, side: T.DoubleSide }),
     230,
   );
   scene.add(petals);
   const p = new T.Object3D();
-  const petalsAt = (t) => {
+  const petalsAt = (t,q,cam) => {
+    lanterns(t,cam)
+    flowers()
+    updateStreet(cam)
+    wind(q,t)
+    dust.count=pick(90,230,380)
+    petals.count=pick(54,135,230)
+    ripple.value=t*pick(1,1.6,2.1)
+    water.bumpMap.offset.y=t*.028
+    petals.frustumCulled=false
+    const warmth=1+pick(.025,.06,.1)*(Math.sin(t*4.7)+.37*Math.sin(t*10.1))
+    pool.opacity=.67*warmth
+    flame.opacity=.91*warmth
+    paper.color.setRGB(4.6*warmth,.88*warmth,.075)
+
     dust.position.set(
       0.43 * Math.cos(t * 0.32),
       0.15 + 0.15 * Math.sin(t * 0.77),
       Math.sin(t * 0.38),
     );
-    for (let i = 0; i < 230; i++) {
+    for (let i = 0; i < petals.count; i++) {
       p.position.set(
         ((i * 7.7 + t * 0.8) % 24) - 12,
         8 - ((i * 1.32 + t * 0.65) % 8),
@@ -470,4 +515,71 @@ export function village(scene) {
     petals.instanceMatrix.needsUpdate = true;
   };
   return { petals: petalsAt, arch };
+}
+
+// Each material uses one draw for all nearby houses of the same height.
+// Far roofs and walls share a simpler silhouette.
+function streets(scene){
+  const rows=[]
+  for(const floors of [1,2]){
+    const plots=[]
+    for(const x of [-7.66,7.66]) for(const z of floors===1?[11,-15]:[2,-25])
+      plots.push(new T.Matrix4().makeTranslation(x,0,z))
+    const near=new T.Group(),far=new T.Group()
+    house(near,0,0,floors)
+    for(let i=0;i<floors;i++){
+      box(far,wood,0,1.5+i*2.69,0,4.65,3,3.52)
+      box(far,paper,0,1.6+i*2.69,1.77,3.8,.72,.04)
+      for(const side of [-1,1])
+        box(far,roof,0,3.46+i*2.69,side*1.2,6.5,.23,2.74).rotation.x=side*.47
+    }
+    for(const model of [near,far]){
+      batch(model)
+      const parts=model.children.map(o=>{
+        const m=new T.InstancedMesh(o.geometry,o.material,plots.length)
+        m.castShadow=model===near && o.material!==paper
+        m.receiveShadow=true
+        m.frustumCulled=false
+        scene.add(m)
+        return m
+      })
+      rows.push({parts,plots,close:model===near,mask:-1})
+    }
+  }
+  return cam=>{
+    for(const row of rows){
+      let mask=0
+      row.plots.forEach(({elements:e},i)=>{
+        if((Math.abs(cam.position.z-e[14])<pick(16,23,32))===row.close)mask|=1<<i
+      })
+      if(mask===row.mask)continue
+      row.mask=mask
+      for(const m of row.parts){
+        m.count=0
+        row.plots.forEach((mat,i)=>{if(mask&(1<<i))m.setMatrixAt(m.count++,mat)})
+        m.instanceMatrix.needsUpdate=true
+      }
+    }
+  }
+}
+function meadow(scene,blade,tufts){
+ const field=new T.InstancedMesh(blade,new T.MeshLambertMaterial(),tufts.length)
+ field.receiveShadow=true
+ const wind={value:new T.Vector4()}
+ field.material.onBeforeCompile=s=>{
+   s.uniforms.wind=wind
+   s.vertexShader='uniform vec4 wind;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    vec3 transformed=position;
+    vec2 away=instanceMatrix[3].xz-wind.xy;
+    float sway=sin(wind.z*2.+instanceMatrix[3].z*1.65)*.07;
+    transformed.xz+=(position.y+.5)*(away*(1.-smoothstep(.0,1.3,length(away)))*.65+vec2(sway,0.))*wind.w;
+   `)
+ }
+ tufts.forEach((m,i)=>{
+   m.updateMatrix()
+   field.setMatrixAt(i,m.matrix)
+   field.setColorAt(i,m.material.color)
+ })
+ scene.add(field)
+ return (q,t)=>wind.value.set(q.x,q.z,t,pick(.45,.75,1))
 }

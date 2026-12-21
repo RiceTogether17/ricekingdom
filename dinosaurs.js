@@ -1,3 +1,5 @@
+import {pick} from "./quality.js";
+import {relief} from "./atmosphere.js"
 import * as T from "three";
 import { ball, group, box, batch, texture, pi, rand, mesh } from "./models.js";
 import {
@@ -47,9 +49,9 @@ function hide(boss) {
       c.fill();
     }
   });
-  m.bumpMap = scales;
+  m.normalMap=relief(scales,.68);m.roughnessMap=scales;
   m.bumpScale = 0.021;
-  m.roughness = 0.45;
+  m.roughness = 0.79;
   return finish(m, 0.29);
 }
 function fang(g, x, y, z, dir, size) {
@@ -79,8 +81,8 @@ function crown(g, s) {
       [0.44, 0.054, 0.068, -0.175, s * 0.189],
       [0.602, 0, 0, -0.131, s * 0.168],
     ],
-    24,
-    22,
+    pick(20,28,36),
+    pick(18,24,32),
   );
   horn.position.set(0.496 * s, 2.017, 0.094);
   const cuff = sculpt(
@@ -156,8 +158,8 @@ function face(head, boss, skin, eyes) {
       [2.144, 0.366, 0.365, 0.047],
       [2.18, 0, 0, 0.054],
     ],
-    52,
-    44,
+    pick(44,64,88),
+    pick(36,52,72),
   );
   for (const s of [-1, 1]) {
     const side = group(head, s * 0.389, 1.74, 0.699);
@@ -398,6 +400,9 @@ export function dino(scene, boss) {
   return { root, body, head, jaw, feet, arms, tail, eyes, boss };
 }
 export function poseDino(f, e, t, dt) {
+  const recoil=(e.flash||0)/.21;
+  f.body.rotation.z=.18*recoil*Math.sin(recoil*5);
+  f.body.position.z=-recoil*pick(.14,.23,.31);
   const charging = e.phase === "charge";
   const speed = Math.min(
     1,

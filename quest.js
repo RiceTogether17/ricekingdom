@@ -39,11 +39,15 @@ export function create() {
   };
 }
 export const open = (q) => q.collected.size >= 5 && !q.foes[0].hp;
+export function grainCount(q) {
+  const n = q.collected.size;
+  return open(q) ? `◆ ${n}/8 bonus` : `◆ ${Math.min(5, n)}/5`;
+}
 export function goal(q) {
-  if (q.foes[1].hp === 0) return "Ring the shrine bell";
+  if (q.foes[1].hp === 0) return "Ring the bell";
   if (!q.foes[0].hp)
-    return open(q) ? "Defeat the shrine guardian" : "Collect 5 golden grains";
-  return q.z > 3 ? "Follow the golden grains" : "Slash the little dino twice";
+    return open(q) ? "Beat the big dino" : "Find 5 grains";
+  return q.z > 3 ? "Find 5 grains" : "Hit the little dino twice";
 }
 export function step(q, input, dt, emit) {
   if (!q.hp || q.won) return;
@@ -75,7 +79,7 @@ export function step(q, input, dt, emit) {
   q.y = Math.max(0, q.y + q.vy * dt);
   if (!q.y) q.vy = 0;
   if (distance(q, { x: 2, z: 6.4 }) < 1.63)
-    tell("Giri  •  Jump over the red rings!");
+    tell("Giri  •  Jump over the red ring!");
   coins.forEach(([cx, cz], i) => {
     if (!q.collected.has(i) && Math.hypot(q.x - cx, q.z - cz) < 1.16) {
       q.collected.add(i);
@@ -84,7 +88,7 @@ export function step(q, input, dt, emit) {
         tell(
           q.foes[0].hp
             ? "Beat the little dino to open the gate!"
-            : "Five grains! Head for the shrine.",
+            : "You got 5! Go to the gate.",
         );
     }
   });
@@ -153,7 +157,7 @@ export function step(q, input, dt, emit) {
         q.hp--;
         q.inv = 1.24;
         emit("hurt", q);
-        tell("Jump as the ring fills!");
+        tell("Jump over the red ring!");
       }
     } else if (e.phase === "recover" && e.time <= 0) e.phase = "idle";
   }

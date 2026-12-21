@@ -6,13 +6,13 @@ import { glowMap } from "./atmosphere.js";
 
 // Show the actual gameplay rigs under fixed studio lighting. Return them to
 // the village when leaving so we never allocate a second set of meshes.
-export function gallery(actors, scene, renderer) {
+export function gallery(actors, scene, present) {
   const stage = new T.Scene(),
     cam = new T.PerspectiveCamera(31, 1, 0.05, 40);
   const turntable = group(stage);
   const el = (id) => document.getElementById(id);
   const panel = el("gallery");
-  const names = ["Riku", "Giri", "Village Dino", "Shrine Guardian"];
+  const names = ["Riku", "Giri", "Little Dino", "Big Dino"];
   const sun = new T.DirectionalLight(0xffe0bc, 2.2);
   sun.position.set(-3, 4, 4);
   const rim = new T.DirectionalLight(0x94dfff, 4.5);
@@ -124,7 +124,7 @@ export function gallery(actors, scene, renderer) {
       );
       cam.lookAt(0, 0.872, 0);
       cam.updateProjectionMatrix();
-      renderer.render(stage, cam);
+      present(stage,cam,t,distance);
     },
   };
 }

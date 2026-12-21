@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { create, step, open } from "./quest.js";
+import { create, step, open, goal, grainCount } from "./quest.js";
 function play(q, n, input = {}) {
   for (let i = 0; i < n; i++)
     step(q, { x: 0, z: 0, ...input }, 1 / 60, () => {});
@@ -48,4 +48,22 @@ test("a grain is collected once and a fresh attempt resets the village", () => {
   const fresh = create();
   assert.equal(fresh.hp, 5);
   assert.equal(fresh.collected.size, 0);
+});
+
+test("goals and bonus count follow both gate conditions", () => {
+  const q = create();
+  assert.equal(goal(q), "Find 5 grains");
+  q.collected = new Set([0, 1]);
+  assert.equal(grainCount(q), "◆ 2/5");
+  q.z = 0;
+  assert.equal(goal(q), "Hit the little dino twice");
+  q.collected = new Set([0, 1, 2, 3, 4]);
+  assert.equal(grainCount(q), "◆ 5/5");
+  q.foes[0].hp = 0;
+  assert.equal(goal(q), "Beat the big dino");
+  assert.equal(grainCount(q), "◆ 5/8 bonus");
+  q.collected.add(5);
+  assert.equal(grainCount(q), "◆ 6/8 bonus");
+  q.foes[1].hp = 0;
+  assert.equal(goal(q), "Ring the bell");
 });
