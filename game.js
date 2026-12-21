@@ -7,7 +7,7 @@ import { lighting, glowMap } from "./atmosphere.js";
 import * as T from "three";
 import { group, tube, mesh, ball, box, pi, gold, dark, batch } from "./models.js";
 import { village } from "./village.js";
-import { create, goal, step, coins, open, clamp } from "./quest.js";
+import { create, goal, grainCount, step, coins, open, clamp } from "./quest.js";
 const el = (id) => document.getElementById(id);
 const canvas = el("view");
 const progress=async value=>{el('progress').value=value;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}
@@ -255,17 +255,17 @@ function screen(to) {
   el("panel").hidden = to === "title" || to === "play" || to === "cast";
   if (to === "pause" || to === "lost" || to === "won") {
     el("title").textContent = {
-      pause: "Adventure paused",
+      pause: "Paused",
       lost: "Try again",
       won: "The bell rings again!",
     }[to];
-    el("next").textContent = to === "pause" ? "Resume" : "Play again";
+    el("next").textContent = to === "pause" ? "Keep going" : "Play again";
     el("copy").textContent =
       to === "won"
-        ? "Giri and the villagers are safe. You found " +
+        ? "Giri and the village are safe. You found " +
           q.collected.size +
           " of 8 golden grains."
-        : "Collect five grains. Slash both dinos and jump before the red circle fills. Ring the bell at the shrine.";
+        : "Get 5 grains. Beat both dinos. Jump over the red ring. Ring the bell!";
   }
 }
 function begin() {
@@ -274,7 +274,7 @@ function begin() {
   if (mode !== "pause") {
     q = create();
     follow=null;hold=ending=reveal=impact=0;seen=false;dustCloud.forEach(p=>p.visible=false);
-    q.tip = "Giri  •  Find five grains and ring the bell!";
+    q.tip = "Giri  •  Find 5 grains. Ring the bell!";
     q.tipTime = 3.6;
     for (const p of sparks) p.visible = false;
   }
@@ -319,7 +319,7 @@ el("talk").onclick = () => {
   screen("pause");
   el("title").textContent = "Giri’s tip";
   el("copy").textContent =
-    "Follow the gold grains. Get close to a dino and tap Slash. When the red ring appears, jump!";
+    "Get close to a dino. Tap Slash. Jump over the red ring!";
 };
 el("jump").onpointerdown = () => (jump = true);
 el("jump").onclick = (e) => {
@@ -380,14 +380,14 @@ function update(dt) {
   }
   el("talk").hidden = Math.hypot(q.x - 2, q.z - 6.4) > 2.7;
   el("life").textContent = "♥".repeat(q.hp);
-  el("count").textContent = "◆ " + q.collected.size + "/8";
+  el("count").textContent = grainCount(q);
   el("goal").textContent = goal(q);
   const active = q.foes.find((e) => e.hp && e.phase !== "idle");
   el("enemy").hidden = !active;
   if (active) el("health").style.width = (100 * active.hp) / active.max + "%";
   el("tip").hidden = q.tipTime <= 0 && active?.phase !== "charge";
   el("tip").classList.toggle("danger", !!active);
-  el("tip").textContent = active?.phase === "charge" ? "Jump!" : q.tip;
+  el("tip").textContent = active?.phase === "charge" ? "Red ring! Jump!" : q.tip;
 }
 let follow=null
 function chase(dt){

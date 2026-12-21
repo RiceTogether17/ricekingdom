@@ -15,18 +15,23 @@ Run `npm run build` to create a self-contained `dist/index.html`. Open the built
 | Move | WASD or arrow keys | Drag the left stick |
 | Jump | Space | Jump |
 | Sword attack | J or X | Slash |
-| Pause or resume | Escape | Pause or Resume |
+| Pause or resume | Escape | Pause or Keep going |
 
-Move close to Giri to see his tip button. Slash within reach of a dinosaur to turn towards it automatically. Jump as the bright ring reaches the red edge or move outside it. The game pauses when the window loses focus.
+Move close to Giri to see his tip button. Slash within reach of a dinosaur to turn towards it automatically. Jump over the red ring just before the stomp or run out of it. The counter shows progress towards 5 until the gate opens. Then it shows all 8 grains as a bonus goal. The game pauses when the window loses focus.
+
+## Graphics
+
+Auto starts from device capabilities and adjusts resolution and quality with sustained frame times. Low uses direct rendering, baked shading and contact shadows. Medium adds sky reflections, light shafts, bloom and colour grading on supported devices. High increases shadow resolution and adds film grain and depth of field in Characters and at the bell. Select a level on the title screen to lock the effects tier. Auto still adjusts render scale within that level. The game stops drawing when hidden.
 
 ## Project structure
 
 - `game.js` handles WebGL rendering, audio, input and HUD.
+- `quality.js` selects the graphics level and `cinema.js` handles post-processing.
 - `models.js` creates the characters and shared geometry.
 - `village.js` builds the village, bridge, shrine and scenery.
 - `quest.js` contains the game rules and can run independently of the renderer.
 
-This first playable chapter has a fixed-direction follow camera, one short route, two encounters and a replay screen. Progress lasts for one attempt. Models and animations are procedural. There are no accounts, analytics or remote saves.
+This first playable chapter has a smooth follow camera with a wider view at the big dino, one short route, two encounters and a replay screen. Progress lasts for one attempt. Models and animations are procedural. There are no accounts, analytics or remote saves.
 
 ## Characters
 
