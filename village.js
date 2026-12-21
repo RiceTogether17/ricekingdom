@@ -15,17 +15,17 @@ import {
   paint,
   texture,
 } from "./models.js";
-import { paving, fibres, glowMap } from "./atmosphere.js";
+import { paving, fibres, glowMap,weathered } from "./atmosphere.js";
 const red = 0x8f2718,
   wood = 0x542d23,
   roof = 0x203341,
   grass = 0x314234;
 const bark = fibres();
+const timber=weathered("bark")
 for (const colour of [wood, roof, red, 0x623124, 0x773c28]) {
   const m = paint(colour);
-  m.map = bark;
-  m.bumpMap = bark;
-  m.bumpScale = 0.042;
+  Object.assign(m,colour===red?weathered("red"):colour===roof?weathered("roof"):timber);
+  if(colour===roof)m.color.set(0x466069)
 }
 const paper = new T.MeshBasicMaterial({ color: 0xffcb64 });
 const halos = glowMap();
