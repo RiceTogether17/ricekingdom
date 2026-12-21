@@ -86,6 +86,7 @@ export function finish(mat, power = 0.19) {
       `
  float edge = pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
  outgoingLight += ${power.toFixed(3)}*edge*mix(vec3(.44,.17,.07),vec3(.61,.89,1.),smoothstep(-.75,.32,normal.y));
+ outgoingLight += vec3(.08,.29,.52)*edge*max(0.,normal.y+.23);
  outgoingLight += diffuseColor.rgb * (.07 + .075*max(0.,normal.y));
  #include <opaque_fragment>`,
     );

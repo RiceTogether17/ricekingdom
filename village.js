@@ -1,3 +1,4 @@
+import {pick} from "./quality.js";
 import * as T from "three";
 import {
   group,
@@ -451,6 +452,11 @@ export function village(scene) {
   scene.add(petals);
   const p = new T.Object3D();
   const petalsAt = (t) => {
+    const warmth=1+pick(.025,.06,.1)*(Math.sin(t*4.7)+.37*Math.sin(t*10.1))
+    pool.opacity=.67*warmth
+    flame.opacity=.91*warmth
+    paper.color.setRGB(2.7*warmth,1.05*warmth,.21)
+
     dust.position.set(
       0.43 * Math.cos(t * 0.32),
       0.15 + 0.15 * Math.sin(t * 0.77),
