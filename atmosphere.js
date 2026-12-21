@@ -1,3 +1,4 @@
+import {pick} from "./quality.js";
 import * as T from "three";
 import { rand, pi, mesh } from "./models.js";
 
@@ -133,7 +134,7 @@ export function lighting(scene, renderer) {
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   moon.castShadow = true;
-  const resolution = 2048;
+  const resolution = pick(512,1024,2048);
   moon.shadow.mapSize.set(resolution, resolution);
   Object.assign(moon.shadow.camera, {
     left: -23,
@@ -201,10 +202,16 @@ export function lighting(scene, renderer) {
   const fire = new T.PointLight(0xffb85c, 4, 5, 1.6);
   scene.add(fire);
   return (cam, t, pos, title, impact) => {
+    const next=pick(512,1024,2048)
+    if(moon.shadow.mapSize.x!==next){
+      moon.shadow.map?.dispose();moon.shadow.map=null;moon.shadow.mapSize.set(next,next)
+      renderer.shadowMap.needsUpdate=true
+    }
     sky.position.copy(cam.position);
     fire.position.set(pos.x - 1.9, 1.83, pos.z + 1.55);
     fire.intensity = (title ? 3 : 2) + Math.sin(t * 4) * 0.23 + impact * 10;
     mist.forEach((m, i) => {
+      m.visible=i%pick(4,2,1)===0;
       m.position.x = Math.sin(i * 21 + t * 0.133) * 7;
       m.material.opacity =
         0.26 * T.MathUtils.smoothstep(cam.position.z - m.position.z, 6, 15);
