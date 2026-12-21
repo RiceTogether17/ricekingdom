@@ -108,7 +108,20 @@ const sparks = Array.from({ length: 32 }, () => {
   m.visible = false;
   return m;
 });
-let impact = 0;
+let impact = 0, hold=0, ending=0, reveal=0, seen=false;
+const dustCloud=Array.from({length:10},()=>{
+ const puff=new T.Sprite(new T.SpriteMaterial({map:contactMap,color:0xc69b72,transparent:true,depthWrite:false}))
+ scene.add(puff)
+ puff.visible=false
+ return puff
+})
+function puffAt(pos){
+ dustCloud.forEach((p,i)=>{
+   p.position.set(pos.x+.58*Math.cos(i*2.4),.13,pos.z+.58*Math.sin(i*2.4))
+   p.visible=i<pick(3,6,10)
+   p.userData.life=.42
+ })
+}
 let seed = 0,
   ac,
   muted = false,
@@ -123,6 +136,8 @@ let jump = false,
   slash = false;
 function emit(type, pos) {
   if (type === "hit" || type === "win") impact = 1;
+  if(type==="hit"||type==="hurt")hold=pick(.06,.07,.08)
+  if(type==="stomp"||type==="hit")puffAt(pos)
   const notes = {
     jump: [370, 540],
     coin: [784, 1175],
@@ -148,7 +163,7 @@ function emit(type, pos) {
       o.stop(at + 0.25);
     });
   if (["coin", "hit", "stomp", "win"].includes(type))
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < pick(7,12,16); i++) {
       const p = sparks[seed++ % sparks.length];
       p.visible = true;
       p.scale.set(0.025, 0.125, 0.025);
@@ -233,7 +248,7 @@ function begin() {
   ac?.resume();
   if (mode !== "pause") {
     q = create();
-    follow=null;
+    follow=null;hold=ending=reveal=impact=0;seen=false;dustCloud.forEach(p=>p.visible=false);
     q.tip = "Giri  •  Find five grains and ring the bell!";
     q.tipTime = 3.6;
     for (const p of sparks) p.visible = false;
@@ -330,8 +345,13 @@ function update(dt) {
   }
   jump = slash = false;
   if (q.won || !q.hp) {
-    screen(q.won ? "won" : "lost");
+    if(q.won){mode="ending";resetInput();el("hud").hidden=true}
+    else screen("lost");
     return;
+  }
+  if(!seen && q.z < -15.9 && open(q)){
+    seen=true
+    reveal=1
   }
   el("talk").hidden = Math.hypot(q.x - 2, q.z - 6.4) > 2.7;
   el("life").textContent = "♥".repeat(q.hp);
@@ -369,7 +389,18 @@ function chase(dt){
   const lead=pick(.55,.81,.94)*(1-f.wide)
   target.set(x*.94+lead*f.vx,.59+.29*q.y+.28*f.wide,z-2.48+lead*f.vz+1.6*f.wide)
   f.aim.lerp(target,1-Math.exp(-dt*12))
-  cam.lookAt(f.aim)
+  const shot=Math.sin(pi*reveal)*pick(.55,.8,1)
+  cam.position.x+=shot*.75
+  cam.position.y-=shot*.6
+  if(ending){
+    const dolly=T.MathUtils.smoothstep(ending,0,1.72)
+    cam.position.lerp(target.set(q.x+1.6,2.3,q.z+(portrait?6.8:4.5)),dolly)
+    f.aim.lerp(target.set(q.x,1.17,q.z-.44),dolly)
+  }
+  cam.lookAt(target.copy(f.aim).addScaledVector(new T.Vector3(0,.9,-2),shot))
+  const shake=impact*impact*pick(.035,.072,.108)
+  cam.position.x+=Math.sin(time*131)*shake
+  cam.position.y+=Math.cos(time*97)*shake
 }
 function draw(dt) {
   if (mode === "cast") {
@@ -384,18 +415,35 @@ function draw(dt) {
   giriShadow.position.set(giri.root.position.x, 0.062, giri.root.position.z);
   giri.root.rotation.y = title ? (portrait ? -0.4 : 0.18) : -0.62;
 
-  const turn = q.angle - riku.root.rotation.y;
+  const turn = (q.won?0:q.angle) - riku.root.rotation.y;
   riku.root.rotation.y = title
     ? -0.31
-    : q.swing > 0.12
+    : !q.won && q.swing > 0.12
       ? q.angle
       : riku.root.rotation.y +
         Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 22));
   poseHero(riku, q, time, dt);
   poseHero(giri, null, time, dt);
-  riku.blade.visible = q.swing > 0.112;
+  const swing=q.won?0:q.swing
+  const phase=1-swing/.39
+  const prep=T.MathUtils.smoothstep(phase,0,.17)
+  const cut=T.MathUtils.smoothstep(phase,.17,.65)
+  const release=T.MathUtils.smoothstep(phase,.65,1)
+  riku.blade.visible = swing > .02
+  riku.blade.children.forEach((part,i)=>{
+    if(!i)return
+    part.visible=i<=pick(2,3,4)
+    part.material.opacity=(i===1?.56:1-(i-2)*.21)*prep*(1-release)
+  })
   riku.grip.visible = !riku.blade.visible;
-  riku.blade.rotation.y = (0.257 - q.swing) * 9;
+  riku.blade.rotation.y=-.86-.53*prep+2.76*cut+.32*release
+  riku.blade.rotation.z=.32*(1-2*cut)
+  riku.body.rotation.y+=(.5*prep-1.04*cut)*(1-release)
+  if(q.won){
+    riku.hands[1].rotation.z=2.48+.16*Math.sin(time*6)
+    riku.body.position.y+=.14*Math.abs(Math.sin(ending*5))
+    bell.rotation.z=.5*Math.sin(ending*12)*Math.exp(-ending)
+  }else bell.rotation.z=0
   riku.body.rotation.x =
     q.inv > 0.94 ? -0.23 * Math.sin((1.24 - q.inv) * 10) : 0;
   shade.position.set(q.x, 0.061, q.z);
@@ -420,6 +468,15 @@ function draw(dt) {
     r.g.position.set(e.x, 0, e.z);
     r.inner.scale.setScalar(1 - e.time / (i ? 0.88 : 1.16));
   });
+  dustCloud.forEach((p,i)=>{
+    if(!p.visible)return
+    const life=p.userData.life=Math.max(0,p.userData.life-dt)
+    p.material.opacity=life*.85
+    p.position.x+=Math.cos(i*2.4)*dt*2
+    p.position.y+=dt*.76
+    p.scale.setScalar(1.55-life*2)
+    p.visible=life>0
+  })
   for (const m of sparks)
     if (m.visible) {
       const p = m.userData;
@@ -459,15 +516,23 @@ let raf=0
 function frame(now) {
  if(document.hidden)return
  renderer.info.reset()
-  const dt = Math.min(0.088, (now - previous) / 1000);
+  let dt = Math.min(0.088, (now - previous) / 1000);
   previous = now;
-  if (mode === "play" || mode === "title" || mode === "cast") {
-    time += dt;
+  if (mode === "play" || mode === "title" || mode === "cast" || mode==="ending") {
     if(adapt(dt*1000))resize();
-    if (mode === "play") {
+    if(mode==="play"){
+      // Buffer input during hit-stop. Do not alter quest timers or attack windows.
+      const freeze=Math.min(dt,hold)
+      dt-=freeze;hold-=freeze
+      reveal=Math.max(0,reveal-dt/1.05)
+    }
+    if(mode==="ending")ending+=dt
+    time += dt;
+    if (mode === "play" && dt>0) {
       update(dt);
     }
-    draw(dt);
+    if(dt>0) draw(dt);
+    if(ending>=1.85&&mode==="ending")screen("won");
   }
  stats.calls=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;stats.quality=levels[quality.tier]
  raf=requestAnimationFrame(frame)

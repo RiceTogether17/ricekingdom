@@ -400,6 +400,9 @@ export function dino(scene, boss) {
   return { root, body, head, jaw, feet, arms, tail, eyes, boss };
 }
 export function poseDino(f, e, t, dt) {
+  const recoil=(e.flash||0)/.21;
+  f.body.rotation.z=.18*recoil*Math.sin(recoil*5);
+  f.body.position.z=-recoil*pick(.14,.23,.31);
   const charging = e.phase === "charge";
   const speed = Math.min(
     1,
