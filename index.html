@@ -282,6 +282,145 @@
           font-size: 13px;
         }
       }
+      body::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(
+          ellipse at 50% 44%,
+          transparent 45%,
+          #0909126b 100%
+        );
+        z-index: 0;
+      }
+      section,
+      #hud {
+        z-index: 1;
+      }
+      main {
+        filter: none;
+      }
+      #cover {
+        background: linear-gradient(
+          90deg,
+          #070912ee 0%,
+          #0a111b99 30%,
+          transparent 58%
+        );
+        padding-left: 5vw;
+      }
+      small {
+        font-family: Georgia, serif;
+        color: #ffdc99;
+        font-weight: 500;
+        letter-spacing: 0.33em;
+      }
+      h1 {
+        font-weight: 500;
+        letter-spacing: -0.05em;
+        line-height: 0.89;
+        text-shadow: none;
+        -webkit-text-stroke: 0;
+        background: linear-gradient(
+          #fbe6ba,
+          #fff5d4 34%,
+          #c8954c 52%,
+          #ffdf90 73%,
+          #a56729
+        );
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 3px 3px #110e0a);
+      }
+      h1 span {
+        color: inherit;
+        font-size: 0.65em;
+        letter-spacing: -0.03em;
+      }
+      #cover p {
+        color: #ebdfc8;
+        font-weight: 500;
+        font-size: clamp(10px, 1.15vw, 16px);
+      }
+      #start,
+      .primary {
+        font-family: Georgia, serif;
+        letter-spacing: 0.05em;
+        background: linear-gradient(110deg, #581711, #a1351d, #651a18);
+        border: 1px solid #e6b46a;
+        box-shadow:
+          inset 0 0 0 3px #451916,
+          inset 0 0 0 4px #ce985276,
+          0 6px 18px #0007;
+        border-radius: 3px;
+      }
+      .pill,
+      #tip,
+      #talk,
+      #bar button,
+      article,
+      #home {
+        background: #0e1118de;
+        border: 1px solid #ddba7fa8;
+        border-radius: 5px;
+        font-weight: 600;
+      }
+      #goal {
+        border: 0;
+        border-bottom: 1px solid #d5ad60;
+        color: #ffe4ac;
+        border-radius: 0;
+        background: linear-gradient(
+          90deg,
+          transparent,
+          #111219ed 16% 84%,
+          transparent
+        );
+        padding: 0.55em 1.75em;
+        box-shadow: none;
+      }
+      #pad {
+        background: #18172366;
+        border: 1px solid #debc7a97;
+        box-shadow:
+          0 0 0 5px #0b0d1466,
+          inset 0 0 18px #090812c9;
+      }
+      #stick {
+        background: radial-gradient(at 34% 20%, #ecdaac, #ae8249 50%, #36261e);
+        border: 1px solid #ffe1ac;
+        box-shadow: 0 4px 10px #0008;
+      }
+      #actions button,
+      #actions #slash {
+        background: radial-gradient(at 50% 10%, #4d616d, #101624 82%);
+        border: 1px solid #f3d295;
+        box-shadow:
+          0 3px 12px #0009,
+          inset 0 0 0 3px #0f1019,
+          inset 0 0 0 4px #e6bd7655;
+      }
+      #actions #slash {
+        background: radial-gradient(at 50% 10%, #b04a2d, #420f16);
+      }
+      @media (max-aspect-ratio: 1/1) {
+        #cover {
+          padding-left: 0;
+          background: linear-gradient(
+            #080a12f5,
+            #10121f99 31%,
+            transparent 52%
+          );
+        }
+        #talk {
+          bottom: 29%;
+        }
+        #tip.danger {
+          bottom: 29%;
+          max-width: 80%;
+        }
+      }
     </style>
   </head>
   <body>
@@ -291,7 +430,7 @@
         <small>◆ &nbsp; SAMURICE &nbsp; ◆</small>
         <h1>RICE<br /><span>KINGDOM</span></h1>
         <small>THE LOST BELL</small><br /><button class="primary" id="start">
-          Start adventure &nbsp; ▶︎
+          Begin adventure
         </button>
         <p>
           Move with WASD or arrows &nbsp; · &nbsp; Space to jump &nbsp; · &nbsp;
