@@ -422,7 +422,7 @@ function draw(dt) {
     cam.lookAt(q.x * 0.88, 0.59, q.z - 2.48);
   }
   arch.visible = title || q.z > -6.5 || cam.position.z < -5.4;
-  petals(time);
+  petals(time,q,cam);
   impact = Math.max(0, impact - dt * 4);
   illuminate(cam, time, q, title, impact);
   renderer.render(scene, cam);
