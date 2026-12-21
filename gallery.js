@@ -12,7 +12,7 @@ export function gallery(actors, scene, present) {
   const turntable = group(stage);
   const el = (id) => document.getElementById(id);
   const panel = el("gallery");
-  const names = ["Riku", "Giri", "Village Dino", "Shrine Guardian"];
+  const names = ["Riku", "Giri", "Little Dino", "Big Dino"];
   const sun = new T.DirectionalLight(0xffe0bc, 2.2);
   sun.position.set(-3, 4, 4);
   const rim = new T.DirectionalLight(0x94dfff, 4.5);
