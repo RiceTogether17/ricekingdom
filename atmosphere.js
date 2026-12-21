@@ -1,0 +1,213 @@
+import * as T from "three";
+import { rand, pi, mesh } from "./models.js";
+
+// All maps are synthesised once at load time, without external image requests.
+function surface(n, draw) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = n;
+  draw(canvas.getContext("2d"), n);
+  const map = new T.CanvasTexture(canvas);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  return map;
+}
+function weather(c, n, amount) {
+  const pixels = c.getImageData(0, 0, n, n);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const v = (rand() + rand() - 1) * amount;
+    for (let k = 0; k < 3; k++) pixels.data[i + k] += v;
+  }
+  c.putImageData(pixels, 0, 0);
+}
+export function paving() {
+  const map = surface(1024, (c, n) => {
+    c.fillStyle = "#24262a";
+    c.fillRect(0, 0, n, n);
+    for (let row = 0; row < 10; row++) {
+      const cuts = [
+        0,
+        0.2 + rand() * 0.12,
+        0.46 + rand() * 0.12,
+        0.71 + rand() * 0.1,
+        1,
+      ];
+      for (let i = 0; i < 4; i++) {
+        const x = cuts[i] * n + 2,
+          y = (row * n) / 10 + 2,
+          w = (cuts[i + 1] - cuts[i]) * n - 4,
+          h = n / 10 - 4;
+        const tone = rand() * 21 + 35;
+        const grad = c.createLinearGradient(0, y, 0, y + h);
+        grad.addColorStop(0, "#a79787");
+        grad.addColorStop(0.045, "hsl(205,7%," + tone + "%)");
+        grad.addColorStop(0.93, "hsl(215,8%," + (tone - 9) + "%)");
+        grad.addColorStop(1, "#323234");
+        c.fillStyle = grad;
+        c.beginPath();
+        c.roundRect(x, y, w, h, [
+          rand() * 12,
+          rand() * 9,
+          rand() * 13,
+          rand() * 12,
+        ]);
+        c.fill();
+        for (let j = 0; j < 3; j++) {
+          c.strokeStyle = "#151e2450";
+          c.lineWidth = rand() * 1.8;
+          c.beginPath();
+          let px = x + rand() * w;
+          c.moveTo(px, y);
+          for (let k = 0; k < 5; k++) {
+            px += rand() * 20 - 10;
+            c.lineTo(px, y + rand() * 3 + k * 6);
+          }
+          c.stroke();
+        }
+      }
+    }
+    for (let i = 0; i < 6500; i++) {
+      c.fillStyle = i % 2 ? "#ded3bb11" : "#14141310";
+      c.beginPath();
+      c.ellipse(
+        rand() * n,
+        rand() * n,
+        rand() * 32,
+        rand() * 9,
+        rand() * pi,
+        0,
+        pi * 2,
+      );
+      c.fill();
+    }
+    weather(c, n, 45);
+  });
+  map.colorSpace = T.SRGBColorSpace;
+  map.repeat.y = 4;
+  map.anisotropy = 4;
+  return new T.MeshStandardMaterial({
+    map,
+    bumpMap: map,
+    bumpScale: 0.11,
+    roughness: 0.81,
+    roughnessMap: map,
+    metalness: 0.17,
+  });
+}
+export function fibres() {
+  return surface(256, (c, n) => {
+    c.fillStyle = "#bbb";
+    c.fillRect(0, 0, n, n);
+    for (let i = 0; i < 440; i++) {
+      c.fillStyle = rand() > 0.5 ? "#19141133" : "#ffedce44";
+      c.fillRect(rand() * n, rand() * n - 50, rand() * 2, rand() * 153);
+    }
+    weather(c, n, 60);
+  });
+}
+export function glowMap() {
+  return surface(128, (c) => {
+    const grad = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [p, a] of [
+      [0, 1],
+      [0.11, 0.68],
+      [0.29, 0.29],
+      [0.55, 0.09],
+      [1, 0],
+    ])
+      grad.addColorStop(p, "rgba(255,255,255," + a + ")");
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 128, 128);
+  });
+}
+export function lighting(scene, renderer) {
+  scene.fog = new T.FogExp2(0x52677c, 0.043);
+  const moon = new T.DirectionalLight(0xabe2ff, 4.78);
+  moon.position.set(10, 16, -22);
+  moon.target.position.set(0, 0, -8);
+  scene.add(moon, moon.target, new T.HemisphereLight(0xb6d5f8, 0x715a58, 1.04));
+  const key = new T.DirectionalLight(0xffdcaf, 1.76);
+  key.position.set(-5, 3, 4);
+  scene.add(key);
+  // Cache the environment's shadow map. Movers use soft contact shadows.
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+  moon.castShadow = true;
+  const resolution = 2048;
+  moon.shadow.mapSize.set(resolution, resolution);
+  Object.assign(moon.shadow.camera, {
+    left: -23,
+    right: 23,
+    bottom: -23,
+    top: 23,
+    near: 0.2,
+    far: 65,
+  });
+  moon.shadow.camera.updateProjectionMatrix();
+  moon.shadow.normalBias = 0.064;
+  moon.shadow.bias = -0.00025;
+  const sky = mesh(
+    scene,
+    new T.SphereGeometry(95, 32, 20),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      vertexShader:
+        "varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader: `varying vec3 dir;
+ void main(){
+ vec3 v=normalize(dir);
+ float d=distance(v,normalize(vec3(.117,.29,-1.)));
+ vec3 hue=mix(vec3(.51,.61,.64),vec3(.027,.062,.118),smoothstep(.0,.44,v.y));
+ hue+=vec3(.54,.7,.76)*exp(-d*8.)+vec3(.42,.37,.31)*(1.-smoothstep(.073,.074,d));
+ gl_FragColor=vec4(hue,1.);
+ }`,
+    }),
+    0,
+    0,
+    0,
+  );
+  sky.renderOrder = -2;
+  const glow = glowMap();
+  const mistMap = surface(256, (c, n) => {
+    for (let i = 0; i < 400; i++) {
+      c.globalAlpha = 0.076;
+      const size = 15 + rand() * 55;
+      c.drawImage(
+        glow.image,
+        n * 0.18 + rand() * n * 0.64 - size / 2,
+        n * 0.38 + rand() * n * 0.24 - size / 2,
+        size,
+        size,
+      );
+    }
+  });
+  const mist = [];
+  for (let j = 0; j < 12; j++) {
+    const m = new T.Sprite(
+      new T.SpriteMaterial({
+        map: mistMap,
+        depthWrite: false,
+        color: 0xbcd7ea,
+        opacity: 0.21,
+        fog: false,
+      }),
+    );
+    m.scale.set(32, 6, 1);
+    m.position.set(0, j % 3 === 0 ? 2 : 0.6, 1 - j * 3.5);
+    scene.add(m);
+    mist.push(m);
+  }
+  const fire = new T.PointLight(0xffb85c, 4, 5, 1.6);
+  scene.add(fire);
+  return (cam, t, pos, title, impact) => {
+    sky.position.copy(cam.position);
+    fire.position.set(pos.x - 1.9, 1.83, pos.z + 1.55);
+    fire.intensity = (title ? 3 : 2) + Math.sin(t * 4) * 0.23 + impact * 10;
+    mist.forEach((m, i) => {
+      m.position.x = Math.sin(i * 21 + t * 0.133) * 7;
+      m.material.opacity =
+        0.26 * T.MathUtils.smoothstep(cam.position.z - m.position.z, 6, 15);
+    });
+  };
+}

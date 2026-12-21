@@ -1,3 +1,4 @@
+import { lighting, glowMap } from "./atmosphere.js";
 import * as T from "three";
 import {
   hero,
@@ -23,9 +24,7 @@ if (!context) {
 const renderer = new T.WebGLRenderer({ canvas, context });
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(46, 1, 0.1, 145);
-const light = new T.DirectionalLight(0xffeac4, 2.05);
-light.position.set(-5, 9, 4);
-scene.add(light, new T.HemisphereLight(0xfffaff, 0xffd1bb, 1.82));
+const illuminate = lighting(scene, renderer);
 const { petals, arch } = village(scene);
 const riku = hero(scene),
   giri = hero(scene, true),
@@ -48,11 +47,31 @@ function ring(parent, c, r, w) {
   return m;
 }
 function shadow(x, z, r) {
-  const m = ring(scene, circle(0x382431, 0.23), r, r);
+  const m = ring(
+    scene,
+    new T.MeshBasicMaterial({
+      map: contactMap,
+      color: 0x090409,
+      transparent: true,
+      opacity: 0.91,
+      depthWrite: false,
+    }),
+    r * 1.48,
+    r * 1.48,
+  );
   m.position.set(x, 0.062, z);
   m.scale.y = 0.71;
   return m;
 }
+const amber = new T.SpriteMaterial({
+  map: glowMap(),
+  color: 0xffaa36,
+  opacity: 0.7,
+  transparent: true,
+  blending: T.AdditiveBlending,
+  depthWrite: false,
+});
+const contactMap = glowMap();
 const giriShadow = shadow(2, 6.4, 0.79);
 const shade = shadow(0, 8, 0.88);
 const rings = foes.map((f, i) => {
@@ -71,6 +90,9 @@ const grains = coins.map(([x, z]) => {
       pi / 2;
     ball(g, 0xfffccc, 0, 0, s * 0.094, 0.098, 0.214, 0.024).rotation.z = 0.55;
   }
+  const light = new T.Sprite(amber);
+  light.scale.setScalar(2.02);
+  g.add(light);
   return g;
 });
 const bell = group(scene, 0, 1.6, -26);
@@ -81,11 +103,13 @@ ball(bell, dark, 0, -0.51, 0, 0.168);
 const gate = group(scene, 0, 0, -16.72);
 for (let i = -5; i <= 5; i++) box(gate, 0x9e3320, i, 1.2, 0, 0.36, 2.4, 0.29);
 for (let i of [0.58, 1.96]) box(gate, 0x572731, 0, i, 0, 11, 0.27, 0.38);
+const sparkMaterial = new T.MeshBasicMaterial({ color: 0xffdf85 });
 const sparks = Array.from({ length: 32 }, () => {
-  const m = ball(scene, gold, 0, 0, 0, 0.08, 0.08, 0.08, true);
+  const m = ball(scene, sparkMaterial, 0, 0, 0, 0.08, 0.08, 0.08, true);
   m.visible = false;
   return m;
 });
+let impact = 0;
 let seed = 0,
   ac,
   muted = false,
@@ -99,6 +123,7 @@ const keys = new Set(),
 let jump = false,
   slash = false;
 function emit(type, pos) {
+  if (type === "hit" || type === "win") impact = 1;
   const notes = {
     jump: [370, 540],
     coin: [784, 1175],
@@ -127,6 +152,8 @@ function emit(type, pos) {
     for (let i = 0; i < 12; i++) {
       const p = sparks[seed++ % sparks.length];
       p.visible = true;
+      p.scale.set(0.025, 0.125, 0.025);
+      p.rotation.z = i * 2.4;
       p.position.set(pos.x, type === "stomp" ? 0.16 : 1, pos.z);
       p.userData = {
         life: 0.52,
@@ -136,17 +163,35 @@ function emit(type, pos) {
       };
     }
 }
+// Change only the WebGL backing buffer, keeping touch targets at CSS size.
+// Require sustained slow frames before reducing resolution.
+let renderScale = 1,
+  slow = 0,
+  fast = 0;
+function adapt(ms) {
+  slow = ms > 37 ? slow + 1 : 0;
+  fast = ms < 20 ? fast + 1 : 0;
+  if ((slow > 20 && renderScale > 0.7) || (fast > 210 && renderScale < 1)) {
+    renderScale =
+      slow > 20
+        ? Math.max(0.7, renderScale - 0.15)
+        : Math.min(1, renderScale + 0.15);
+    slow = fast = 0;
+    resize();
+  }
+}
 function resize() {
   cam.aspect = innerWidth / innerHeight;
   portrait = cam.aspect < 1;
   cam.fov = portrait ? 56 : 46;
   cam.updateProjectionMatrix();
   renderer.setPixelRatio(
-    Math.min(
-      1.6,
-      devicePixelRatio,
-      Math.sqrt(2200000 / (innerWidth * innerHeight)),
-    ),
+    renderScale *
+      Math.min(
+        1.6,
+        devicePixelRatio,
+        Math.sqrt(1420000 / (innerWidth * innerHeight)),
+      ),
   );
   renderer.setSize(innerWidth, innerHeight, false);
 }
@@ -342,6 +387,7 @@ function draw(dt) {
       const p = m.userData;
       p.life -= dt;
       p.dy -= dt * 14;
+      m.rotation.z += dt * 4;
       m.position.x += p.dx * dt;
       m.position.y += p.dy * dt;
       m.position.z += p.dz * dt;
@@ -353,16 +399,22 @@ function draw(dt) {
       cam.lookAt(0.56, 1.84, 8);
     } else {
       const offset = -cam.aspect * 0.796;
-      cam.position.set(offset, 1.52, 8 + Math.max(3.69, 5.6 / cam.aspect));
-      cam.lookAt(offset, 1.04, 8);
+      cam.position.set(
+        offset + Math.sin(time * 0.27) * 0.096,
+        1.28,
+        8 + Math.max(3.69, 5.6 / cam.aspect),
+      );
+      cam.lookAt(offset, 1.015, 8);
     }
   } else {
     const back = portrait ? 9.3 : 6.6;
-    cam.position.set(q.x * 0.83, portrait ? 6.2 : 4.65, q.z + back);
+    cam.position.set(q.x * 0.83, portrait ? 5.65 : 3.97, q.z + back);
     cam.lookAt(q.x * 0.88, 0.59, q.z - 2.48);
   }
   arch.visible = title || q.z > -6.5 || cam.position.z < -5.4;
   petals(time);
+  impact = Math.max(0, impact - dt * 4);
+  illuminate(cam, time, q, title, impact);
   renderer.render(scene, cam);
 }
 function frame(now) {
@@ -370,7 +422,10 @@ function frame(now) {
   previous = now;
   if (mode === "play" || mode === "title") {
     time += dt;
-    if (mode === "play") update(dt);
+    if (mode === "play") {
+      adapt(dt * 1000);
+      update(dt);
+    }
     draw(dt);
   }
   requestAnimationFrame(frame);

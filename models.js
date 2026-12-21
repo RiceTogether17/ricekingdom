@@ -54,7 +54,11 @@ export function texture(w, h, draw) {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
-  return new T.MeshStandardMaterial({ map, transparent: true, alphaTest: 0.3 });
+  return new T.MeshStandardMaterial({
+    map,
+    transparent: false,
+    alphaTest: 0.3,
+  });
 }
 // Bake static pieces into one draw per material. Animated joints stay separate.
 export function batch(g) {
@@ -74,6 +78,49 @@ export function batch(g) {
   for (const [mat, parts] of buckets)
     mesh(g, mergeGeometries(parts), mat, 0, 0, 0);
 }
+// Relief on the rice, woven band and scales catches grazing light.
+function relief(type) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 256;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "#666";
+  c.fillRect(0, 0, 512, 256);
+  if (type === "fabric") {
+    for (let i = 0; i < 512; i += 4) {
+      c.fillStyle = "#888";
+      c.fillRect(i, 0, 2, 256);
+      c.fillStyle = "#999";
+      c.fillRect(0, i, 512, 1);
+    }
+  } else {
+    for (let i = 0; i < 2400; i++) {
+      const scale = type === "scales";
+      c.save();
+      c.translate(
+        scale ? (i % 40) * 13 + (Math.floor(i / 40) % 2) * 6 : rand() * 512,
+        scale ? Math.floor(i / 40) * 8 : rand() * 256,
+      );
+      if (!scale) c.rotate(rand() * pi);
+      c.scale(scale ? 7 : 4, scale ? 6 : 2.2);
+      const grain = c.createRadialGradient(0, 0, 0.15, 0, 0, 1);
+      grain.addColorStop(0, "#eee");
+      grain.addColorStop(0.75, "#aaa");
+      grain.addColorStop(1, "#666");
+      c.fillStyle = grain;
+      c.beginPath();
+      c.arc(0, 0, 1, 0, pi * 2);
+      c.fill();
+      c.restore();
+    }
+  }
+  const map = new T.CanvasTexture(canvas);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  return map;
+}
+const grains = relief("rice"),
+  cloth = relief("fabric"),
+  scales = relief("scales");
 const soy = 0x8b4c30,
   rice = 0xfffdf2;
 function grainBody(g, giri) {
@@ -130,6 +177,9 @@ function grainBody(g, giri) {
         fleck(x, y, giri ? 4 : 2, giri ? "#c99657" : "#9b5e40");
     }
   });
+  skin.bumpMap = grains;
+  skin.bumpScale = 0.008;
+  skin.roughness = 0.51;
   const body = mesh(g, new T.LatheGeometry(shape, 56), skin, 0, 0, 0);
   body.rotation.y = pi;
   body.scale.z = 0.74;
@@ -197,6 +247,8 @@ function grainBody(g, giri) {
         c.restore();
       }
     });
+    band.bumpMap = cloth;
+    band.bumpScale = 0.006;
     const b = mesh(
       g,
       new T.CylinderGeometry(0.626, 0.744, 0.25, 64, 1, true, pi),
@@ -329,17 +381,44 @@ export function hero(scene, giri = false) {
     box(blade, gold, 0, 0, 0.86, 0.32, 0.23, 0.09, 0.035);
     mesh(
       blade,
-      new T.RingGeometry(1.52, 2.22, 32, 1, -0.9, 1.8),
+      new T.RingGeometry(1.68, 2.24, 48, 1, -1.23, 2.13),
       new T.MeshBasicMaterial({
         color: 0xffed95,
         side: T.DoubleSide,
         transparent: true,
-        opacity: 0.76,
+        opacity: 0.64,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
       }),
       0,
       0,
       0,
     ).rotation.set(pi / 2, 0, pi / 2);
+    for (let i = 0; i < 3; i++) {
+      const edge = mesh(
+        blade,
+        new T.RingGeometry(
+          2.24 + i * 0.058,
+          2.264 + i * 0.058,
+          48,
+          1,
+          -1.64 + i * 0.23,
+          2.35 - i * 0.36,
+        ),
+        new T.MeshBasicMaterial({
+          color: i ? 0xff972a : 0xfff9c9,
+          side: T.DoubleSide,
+          transparent: true,
+          opacity: 1 - i * 0.24,
+          blending: T.AdditiveBlending,
+          depthWrite: false,
+        }),
+        0,
+        0,
+        0,
+      );
+      edge.rotation.set(pi / 2, 0, pi / 2);
+    }
     blade.visible = false;
   }
   batch(body);
@@ -349,7 +428,63 @@ export function dino(scene, boss) {
   const root = group(scene),
     body = group(root),
     feet = [];
-  const c = boss ? 0xe55536 : 0x16998c;
+  const c = paint(boss ? 0xc14729 : 0x26837b);
+  c.bumpMap = scales;
+  c.bumpScale = 0.018;
+  c.roughness = 0.49;
+  if (boss) {
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const plate = box(
+          body,
+          0x513738,
+          s * (0.68 + 0.05 * i),
+          1.17 - 0.13 * i,
+          0.03,
+          0.53,
+          0.126,
+          0.77,
+          0.055,
+        );
+        plate.rotation.z = -s * 0.25;
+        box(
+          body,
+          gold,
+          s * (0.68 + 0.05 * i),
+          1.126 - 0.13 * i,
+          0.04,
+          0.55,
+          0.028,
+          0.78,
+        ).rotation.z = -s * 0.25;
+      }
+      box(
+        body,
+        0x82301d,
+        s * 0.35,
+        1.84,
+        0.765,
+        0.51,
+        0.125,
+        0.192,
+        0.06,
+      ).rotation.z = s * 0.24;
+      for (let i = 0; i < 3; i++)
+        tube(
+          body,
+          cream,
+          s * (0.282 + 0.106 * i),
+          0.108,
+          0.468,
+          0.067,
+          0.164,
+          0.012,
+          8,
+        ).rotation.x = -1.4;
+    }
+    for (let j = -2; j <= 2; j++)
+      ball(body, gold, j * 0.14, 0.965, 0.79 - 0.019 * j * j, 0.057);
+  }
   ball(body, c, 0, 0.84, 0, 0.64, 0.72, 0.66);
   ball(body, cream, 0, 0.77, 0.35, 0.51, 0.52, 0.43);
   ball(body, c, 0, 1.52, 0.24, 0.792, 0.67, 0.71);
