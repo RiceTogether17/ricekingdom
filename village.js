@@ -443,7 +443,22 @@ export function village(scene) {
     }
   const wind=meadow(scene,blade,tufts.children)
   batch(g);
+  // Bake contact occlusion into static vertices at the foot of vertical
+  // surfaces and under eaves. No full-screen depth pass on mobile.
   for (const o of g.children) {
+    if(o.material.isMeshStandardMaterial && o.material!==water){
+      const {position,normal}=o.geometry.attributes
+      const tint=new T.BufferAttribute(new Uint8Array(position.count*3),3,true)
+      for(let k=0;k<position.count;k++){
+        const down=Math.max(0,-normal.getY(k))
+        const base=1-T.MathUtils.smoothstep(position.getY(k),0,.86)
+        const light=1-pick(.21,.29,.34)*Math.max(down,base*(1-Math.abs(normal.getY(k))))
+        tint.setXYZ(k,light,light,light)
+      }
+      o.geometry.setAttribute('color',tint)
+      o.material=o.material.clone()
+      o.material.vertexColors=true
+    }
     o.castShadow =
       o.material !== pool && o.material !== paper && o.material !== water;
     o.receiveShadow = true;

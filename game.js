@@ -1,10 +1,11 @@
+import {cinema} from "./cinema.js";
 import {quality,levels,pick,detect,select,adapt,textures} from "./quality.js";
 import { gallery } from "./gallery.js";
 import { dino, poseDino } from "./dinosaurs.js";
 import { hero, poseHero } from "./heroes.js";
 import { lighting, glowMap } from "./atmosphere.js";
 import * as T from "three";
-import { group, tube, mesh, ball, box, pi, gold, dark } from "./models.js";
+import { group, tube, mesh, ball, box, pi, gold, dark, batch } from "./models.js";
 import { village } from "./village.js";
 import { create, goal, step, coins, open, clamp } from "./quest.js";
 const el = (id) => document.getElementById(id);
@@ -19,6 +20,7 @@ if (!context) {
 }
 detect(context);
 const renderer = new T.WebGLRenderer({ canvas, context });
+const present=cinema(renderer)
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(46, 1, 0.1, 145);
 const illuminate = lighting(scene, renderer);
@@ -81,14 +83,26 @@ const rings = foes.map((f, i) => {
   const inner = ring(g, circle(0xffe8a1), r, 0.12);
   return { g, inner, shadow: shadow(0, 0, i ? 1.48 : 0.72) };
 });
-const grains = coins.map(([x, z]) => {
-  const g = group(scene, x, 1, z);
+// Three shared draws for all the turning grains.
+const grainModel=new T.Group()
+{
+  const g=grainModel;
   tube(g, 0xe9980b, 0, 0, 0, 0.367, 0.13, 0.367, 24).rotation.x = pi / 2;
   for (let s of [-1, 1]) {
     tube(g, 0xffdc37, 0, 0, s * 0.07, 0.302, 0.025, 0.302, 24).rotation.x =
       pi / 2;
     ball(g, 0xfffccc, 0, 0, s * 0.094, 0.098, 0.214, 0.024).rotation.z = 0.55;
   }
+  batch(g)
+}
+const grainParts=grainModel.children.map(o=>{
+  const m=new T.InstancedMesh(o.geometry,o.material,coins.length)
+  m.frustumCulled=false
+  scene.add(m)
+  return m
+})
+const grains=coins.map(([x,z])=>{
+  const g=group(scene,x,1,z)
   const light = new T.Sprite(amber);
   light.scale.setScalar(2.02);
   g.add(light);
@@ -99,15 +113,26 @@ tube(bell, gold, 0, 0.02, 0, 0.34, 0.76, 0.57);
 ball(bell, gold, 0, 0.37, 0, 0.347, 0.24, 0.347);
 tube(bell, 0xffdc33, 0, -0.37, 0, 0.592, 0.11);
 ball(bell, dark, 0, -0.51, 0, 0.168);
+for(const g of [...grainParts,bell]){
+  g.traverse(o=>{
+    if(!o.material?.emissive)return
+    o.material=o.material.clone()
+    o.material.emissive.copy(o.material.color).multiplyScalar(g===bell?.48:.84)
+  })
+}
 const gate = group(scene, 0, 0, -16.72);
 for (let i = -5; i <= 5; i++) box(gate, 0x9e3320, i, 1.2, 0, 0.36, 2.4, 0.29);
 for (let i of [0.58, 1.96]) box(gate, 0x572731, 0, i, 0, 11, 0.27, 0.38);
+batch(gate);
 const sparkMaterial = new T.MeshBasicMaterial({ color: 0xffdf85 });
 const sparks = Array.from({ length: 32 }, () => {
-  const m = ball(scene, sparkMaterial, 0, 0, 0, 0.08, 0.08, 0.08, true);
+  const m = new T.Object3D();
   m.visible = false;
   return m;
 });
+const embers=new T.InstancedMesh(new T.OctahedronGeometry(1),sparkMaterial,sparks.length)
+embers.frustumCulled=false
+scene.add(embers)
 let impact = 0, hold=0, ending=0, reveal=0, seen=false;
 const dustCloud=Array.from({length:10},()=>{
  const puff=new T.Sprite(new T.SpriteMaterial({map:contactMap,color:0xc69b72,transparent:true,depthWrite:false}))
@@ -212,7 +237,7 @@ function resetInput() {
   stick.id = null;
   el("stick").style.transform = "none";
 }
-const cast = gallery([riku, giri, ...foes], scene, renderer);
+const cast = gallery([riku, giri, ...foes], scene, present);
 el("meet").onclick = () => {
   screen("cast");
   cast.open();
@@ -378,7 +403,7 @@ function chase(dt){
   f.wide=damp(f.wide,arena,4,dt)
   const x=T.MathUtils.lerp(q.x,boss.x,.46*f.wide)
   const z=T.MathUtils.lerp(q.z,boss.z,.33*f.wide)
-  const back=(portrait?9.3:6.6)+f.wide*(portrait?3.8:2.1)
+  const back=(portrait?9.3:6.6)+f.wide*(portrait?5.9:2.1)
   // House eaves end at |x|=4.377. Keep the camera and near plane inside the lane.
   const target=new T.Vector3(clamp(.84*x,-3.64,3.64),(portrait?5.65:3.97)+f.wide*1.93,z+back)
   if(!f.aim){
@@ -448,11 +473,21 @@ function draw(dt) {
     q.inv > 0.94 ? -0.23 * Math.sin((1.24 - q.inv) * 10) : 0;
   shade.position.set(q.x, 0.061, q.z);
   gate.visible = !open(q) && !title;
+  let found=0
   grains.forEach((m, i) => {
     m.visible = !title && !q.collected.has(i);
     m.rotation.y = time * 2 + i;
     m.position.y = 1 + Math.sin(time * 3 + i) * 0.11;
+    if(m.visible){
+      m.updateMatrix()
+      for(const part of grainParts)part.setMatrixAt(found,m.matrix)
+      found++
+    }
   });
+  for(const part of grainParts){
+    part.count=found
+    part.instanceMatrix.needsUpdate=true
+  }
   bell.visible = !q.foes[1].hp;
   bell.position.y = 1.39 + Math.sin(time * 3) * 0.162;
   foes.forEach((f, i) => {
@@ -477,6 +512,7 @@ function draw(dt) {
     p.scale.setScalar(1.55-life*2)
     p.visible=life>0
   })
+  embers.count=0
   for (const m of sparks)
     if (m.visible) {
       const p = m.userData;
@@ -487,17 +523,20 @@ function draw(dt) {
       m.position.y += p.dy * dt;
       m.position.z += p.dz * dt;
       m.visible = p.life > 0;
+      m.updateMatrix()
+      embers.setMatrixAt(embers.count++,m.matrix)
     }
+  embers.instanceMatrix.needsUpdate=true
   if (title) {
     if (portrait) {
       cam.position.set(0.56, 1.76, 8 + Math.max(4.6, 2.98 / cam.aspect));
       cam.lookAt(0.56, 1.84, 8);
     } else {
-      const offset = -cam.aspect * 0.796;
+      const offset = -Math.max(1.32,cam.aspect * 0.796);
       cam.position.set(
         offset + Math.sin(time * 0.27) * 0.096,
         1.28,
-        8 + Math.max(3.69, 5.6 / cam.aspect),
+        8 + Math.max(3.69, 5.94 / cam.aspect),
       );
       cam.lookAt(offset, 1.015, 8);
     }
@@ -508,7 +547,7 @@ function draw(dt) {
   petals(time,q,cam);
   impact = Math.max(0, impact - dt * 4);
   illuminate(cam, time, q, title, impact);
-  renderer.render(scene, cam);
+  present(scene,cam,time,ending?cam.position.distanceTo(riku.root.position):0);
 }
 renderer.info.autoReset=false
 const stats=window.riceStats={calls:0,quality:"",triangles:0}
