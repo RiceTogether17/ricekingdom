@@ -190,7 +190,10 @@ export function lighting(scene, renderer) {
   let target
   function setSky(){
     if(!pick(false,true,true)) {scene.environment=null;return}
-    if(!target)target=env.fromScene(reflectionSky,0,0.1,130)
+    if(!target){
+      target=env.fromScene(reflectionSky,0,0.1,130)
+      renderer.shadowMap.needsUpdate=true
+    }
     scene.environment=target.texture
     scene.environmentIntensity=pick(0,.36,.52)
   }

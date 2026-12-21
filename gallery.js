@@ -6,7 +6,7 @@ import { glowMap } from "./atmosphere.js";
 
 // Show the actual gameplay rigs under fixed studio lighting. Return them to
 // the village when leaving so we never allocate a second set of meshes.
-export function gallery(actors, scene, renderer) {
+export function gallery(actors, scene, present) {
   const stage = new T.Scene(),
     cam = new T.PerspectiveCamera(31, 1, 0.05, 40);
   const turntable = group(stage);
@@ -124,7 +124,7 @@ export function gallery(actors, scene, renderer) {
       );
       cam.lookAt(0, 0.872, 0);
       cam.updateProjectionMatrix();
-      renderer.render(stage, cam);
+      present(stage,cam,t,distance);
     },
   };
 }

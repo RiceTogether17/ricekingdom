@@ -101,6 +101,17 @@ function riceBody(g, giri) {
   skin.bumpScale = 0.024;
   skin.roughness = 0.54;
   finish(skin, 0.33);
+  // Warm transmission along the rice silhouette, muted on soy patches.
+  const rimLight=skin.onBeforeCompile
+  skin.onBeforeCompile=shader=>{
+    rimLight(shader)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float wrapLight=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+      outgoingLight+=vec3(.28,.17,.085)*wrapLight*diffuseColor.rgb;
+      #include <opaque_fragment>
+    `)
+  }
+  skin.customProgramCacheKey=()=>"rice-wrap"
   sculpt(
     g,
     skin,
@@ -268,7 +279,7 @@ function banknote(g) {
     c.fillText("RK 010238", -178, 39);
   });
   finish(note, 0.06);
-  const paper = new T.PlaneGeometry(0.411, 0.64, 18, 24);
+  const paper = new T.PlaneGeometry(0.54, 0.64, 18, 24);
   const pos = paper.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
@@ -276,7 +287,7 @@ function banknote(g) {
     pos.setZ(
       i,
       0.651 -
-        0.435 * x * x -
+        0.39 * x * x -
         0.375 * y * y -
         0.066 * Math.pow(Math.max(0, -y) / 0.32, 5),
     );
