@@ -1,0 +1,378 @@
+import * as T from "three";
+import {
+  hero,
+  dino,
+  group,
+  tube,
+  mesh,
+  ball,
+  box,
+  pi,
+  gold,
+  dark,
+} from "./models.js";
+import { village } from "./village.js";
+import { create, goal, step, coins, open, clamp } from "./quest.js";
+const el = (id) => document.getElementById(id);
+const canvas = el("view");
+const context = canvas.getContext("webgl2", { antialias: true, alpha: false });
+if (!context) {
+  el("start").textContent = "Please open in a WebGL 2 browser";
+  throw Error("WebGL 2 unavailable");
+}
+const renderer = new T.WebGLRenderer({ canvas, context });
+const scene = new T.Scene(),
+  cam = new T.PerspectiveCamera(46, 1, 0.1, 145);
+const light = new T.DirectionalLight(0xffeac4, 2.05);
+light.position.set(-5, 9, 4);
+scene.add(light, new T.HemisphereLight(0xfffaff, 0xffd1bb, 1.82));
+const { petals, arch } = village(scene);
+const riku = hero(scene),
+  giri = hero(scene, true),
+  foes = [dino(scene, false), dino(scene, true)];
+giri.root.position.set(2, 0, 6.4);
+giri.root.rotation.y = -0.62;
+giri.root.scale.setScalar(0.86);
+function circle(color, alpha = 1) {
+  return new T.MeshBasicMaterial({
+    color,
+    transparent: true,
+    opacity: alpha,
+    depthWrite: false,
+    side: T.DoubleSide,
+  });
+}
+function ring(parent, c, r, w) {
+  const m = mesh(parent, new T.RingGeometry(r - w, r, 64), c, 0, 0.076, 0);
+  m.rotation.x = -pi / 2;
+  return m;
+}
+function shadow(x, z, r) {
+  const m = ring(scene, circle(0x382431, 0.23), r, r);
+  m.position.set(x, 0.062, z);
+  m.scale.y = 0.71;
+  return m;
+}
+const giriShadow = shadow(2, 6.4, 0.79);
+const shade = shadow(0, 8, 0.88);
+const rings = foes.map((f, i) => {
+  const g = group(scene),
+    r = i ? 4.5 : 3.2;
+  ring(g, circle(0xff4810, 0.26), r, r);
+  ring(g, circle(0xff2626), r, 0.085);
+  const inner = ring(g, circle(0xffe8a1), r, 0.12);
+  return { g, inner, shadow: shadow(0, 0, i ? 1.48 : 0.72) };
+});
+const grains = coins.map(([x, z]) => {
+  const g = group(scene, x, 1, z);
+  tube(g, 0xe9980b, 0, 0, 0, 0.367, 0.13, 0.367, 24).rotation.x = pi / 2;
+  for (let s of [-1, 1]) {
+    tube(g, 0xffdc37, 0, 0, s * 0.07, 0.302, 0.025, 0.302, 24).rotation.x =
+      pi / 2;
+    ball(g, 0xfffccc, 0, 0, s * 0.094, 0.098, 0.214, 0.024).rotation.z = 0.55;
+  }
+  return g;
+});
+const bell = group(scene, 0, 1.6, -26);
+tube(bell, gold, 0, 0.02, 0, 0.34, 0.76, 0.57);
+ball(bell, gold, 0, 0.37, 0, 0.347, 0.24, 0.347);
+tube(bell, 0xffdc33, 0, -0.37, 0, 0.592, 0.11);
+ball(bell, dark, 0, -0.51, 0, 0.168);
+const gate = group(scene, 0, 0, -16.72);
+for (let i = -5; i <= 5; i++) box(gate, 0x9e3320, i, 1.2, 0, 0.36, 2.4, 0.29);
+for (let i of [0.58, 1.96]) box(gate, 0x572731, 0, i, 0, 11, 0.27, 0.38);
+const sparks = Array.from({ length: 32 }, () => {
+  const m = ball(scene, gold, 0, 0, 0, 0.08, 0.08, 0.08, true);
+  m.visible = false;
+  return m;
+});
+let seed = 0,
+  ac,
+  muted = false,
+  mode = "title",
+  q = create(),
+  time = 0,
+  previous = performance.now(),
+  portrait;
+const keys = new Set(),
+  stick = { x: 0, z: 0 };
+let jump = false,
+  slash = false;
+function emit(type, pos) {
+  const notes = {
+    jump: [370, 540],
+    coin: [784, 1175],
+    swing: [240, 100],
+    warn: [147],
+    hit: [108, 73],
+    hurt: [190, 135, 105],
+    stomp: [72],
+    win: [523, 659, 784, 1046, 1318],
+  };
+  if (ac && !muted)
+    notes[type].forEach((hz, i) => {
+      const o = ac.createOscillator(),
+        v = ac.createGain(),
+        at = ac.currentTime + i * 0.083;
+      o.type = hz < 300 ? "triangle" : "sine";
+      o.frequency.value = hz;
+      v.gain.setValueAtTime(0.001, at);
+      v.gain.exponentialRampToValueAtTime(0.112, at + 0.012);
+      v.gain.exponentialRampToValueAtTime(0.001, at + 0.245);
+      o.connect(v).connect(ac.destination);
+      o.start(at);
+      o.stop(at + 0.25);
+    });
+  if (["coin", "hit", "stomp", "win"].includes(type))
+    for (let i = 0; i < 12; i++) {
+      const p = sparks[seed++ % sparks.length];
+      p.visible = true;
+      p.position.set(pos.x, type === "stomp" ? 0.16 : 1, pos.z);
+      p.userData = {
+        life: 0.52,
+        dx: Math.sin(i * 2.4) * 2.4,
+        dz: Math.cos(i * 2.4) * 2.4,
+        dy: 2 + (i % 4),
+      };
+    }
+}
+function resize() {
+  cam.aspect = innerWidth / innerHeight;
+  portrait = cam.aspect < 1;
+  cam.fov = portrait ? 56 : 46;
+  cam.updateProjectionMatrix();
+  renderer.setPixelRatio(
+    Math.min(
+      1.6,
+      devicePixelRatio,
+      Math.sqrt(2200000 / (innerWidth * innerHeight)),
+    ),
+  );
+  renderer.setSize(innerWidth, innerHeight, false);
+}
+resize();
+addEventListener("resize", () => {
+  resize();
+  draw(0);
+});
+function resetInput() {
+  keys.clear();
+  jump = slash = false;
+  stick.x = stick.z = 0;
+  stick.id = null;
+  el("stick").style.transform = "none";
+}
+function screen(to) {
+  resetInput();
+  mode = to;
+  el("cover").hidden = to !== "title";
+  el("hud").hidden = to !== "play";
+  el("panel").hidden = to === "title" || to === "play";
+  if (to === "pause" || to === "lost" || to === "won") {
+    el("title").textContent = {
+      pause: "Adventure paused",
+      lost: "Try again",
+      won: "The bell rings again!",
+    }[to];
+    el("next").textContent = to === "pause" ? "Resume" : "Play again";
+    el("copy").textContent =
+      to === "won"
+        ? "Giri and the villagers are safe. You found " +
+          q.collected.size +
+          " of 8 golden grains."
+        : "Collect five grains. Slash both dinos and jump before the red circle fills. Ring the bell at the shrine.";
+  }
+}
+function begin() {
+  if (!ac && window.AudioContext) ac = new AudioContext();
+  ac?.resume();
+  if (mode !== "pause") {
+    q = create();
+    q.tip = "Giri  •  Find five grains and ring the bell!";
+    q.tipTime = 3.6;
+    for (const p of sparks) p.visible = false;
+  }
+  screen("play");
+}
+el("start").onclick = el("next").onclick = begin;
+el("home").onclick = () => {
+  q = create();
+  screen("title");
+};
+el("sound").onclick = () => {
+  muted = !muted;
+  el("sound").textContent = muted ? "×" : "♫";
+  el("sound").setAttribute("aria-pressed", String(muted));
+};
+el("pause").onclick = () => screen("pause");
+addEventListener("blur", () => {
+  if (mode === "play") screen("pause");
+});
+addEventListener("keydown", (e) => {
+  if (e.repeat) return;
+  if (e.code === "Escape") {
+    if (mode === "play") screen("pause");
+    else if (mode === "pause") begin();
+    return;
+  }
+  if (mode !== "play") return;
+  if (e.code === "Space") {
+    e.preventDefault();
+    jump = true;
+  }
+  if (e.code === "KeyJ" || e.code === "KeyX") slash = true;
+  keys.add(e.code);
+});
+addEventListener("keyup", (e) => keys.delete(e.code));
+el("talk").onclick = () => {
+  screen("pause");
+  el("title").textContent = "Giri’s tip";
+  el("copy").textContent =
+    "Follow the gold grains. Get close to a dino and tap Slash. When the red ring appears, jump!";
+};
+el("jump").onpointerdown = () => (jump = true);
+el("jump").onclick = (e) => {
+  if (!e.detail) jump = true;
+};
+el("slash").onpointerdown = () => (slash = true);
+el("slash").onclick = (e) => {
+  if (!e.detail) slash = true;
+};
+const pad = el("pad");
+function drag(e) {
+  if (e.pointerId !== stick.id) return;
+  const r = pad.getBoundingClientRect(),
+    x = e.clientX - r.left - r.width / 2,
+    z = e.clientY - r.top - r.height / 2;
+  const n = Math.max(r.width * 0.31, Math.hypot(x, z));
+  stick.x = x / n;
+  stick.z = z / n;
+  el("stick").style.transform =
+    "translate(" + stick.x * 65 + "%," + stick.z * 65 + "%)";
+}
+pad.onpointerdown = (e) => {
+  pad.setPointerCapture(e.pointerId);
+  stick.id = e.pointerId;
+  drag(e);
+};
+pad.onpointermove = drag;
+pad.onlostpointercapture = (e) => {
+  if (stick.id === e.pointerId) {
+    stick.id = null;
+    stick.x = stick.z = 0;
+    el("stick").style.transform = "none";
+  }
+};
+function update(dt) {
+  const held = (a, b) => Number(keys.has(a) || keys.has(b));
+  const input = {
+    x: stick.x + held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft"),
+    z: stick.z + held("KeyS", "ArrowDown") - held("KeyW", "ArrowUp"),
+    jump,
+    attack: slash,
+  };
+  while (dt > 0) {
+    const h = Math.min(dt, 1 / 90);
+    step(q, input, h, emit);
+    input.attack = input.jump = false;
+    dt -= h;
+  }
+  jump = slash = false;
+  if (q.won || !q.hp) {
+    screen(q.won ? "won" : "lost");
+    return;
+  }
+  el("talk").hidden = Math.hypot(q.x - 2, q.z - 6.4) > 2.7;
+  el("life").textContent = "♥".repeat(q.hp);
+  el("count").textContent = "◆ " + q.collected.size + "/8";
+  el("goal").textContent = goal(q);
+  const active = q.foes.find((e) => e.hp && e.phase !== "idle");
+  el("enemy").hidden = !active;
+  if (active) el("health").style.width = (100 * active.hp) / active.max + "%";
+  el("tip").hidden = q.tipTime <= 0 && active?.phase !== "charge";
+  el("tip").classList.toggle("danger", !!active);
+  el("tip").textContent = active?.phase === "charge" ? "Jump!" : q.tip;
+}
+function draw(dt) {
+  const title = mode === "title";
+  const bob = Math.sin(time * 3);
+  riku.root.position.set(q.x, q.y, q.z);
+  if (title)
+    giri.root.position.set(portrait ? 1.51 : -1.42, 0, portrait ? 6.44 : 6.98);
+  else giri.root.position.set(2, 0, 6.4);
+  giriShadow.position.set(giri.root.position.x, 0.062, giri.root.position.z);
+  giri.root.rotation.y = title && !portrait ? 0.47 : -0.62;
+
+  riku.root.rotation.y = title ? -0.31 : q.angle;
+  riku.body.position.y = 0.021 * bob;
+  riku.body.rotation.z = 0.07 * Math.sin(q.walk);
+  riku.feet.forEach((f, i) => {
+    f.position.z = 0.057 + (i ? 1 : -1) * Math.sin(q.walk) * 0.18;
+  });
+  riku.blade.visible = q.swing > 0.112;
+  riku.blade.rotation.y = (0.257 - q.swing) * 9;
+  riku.body.rotation.x =
+    q.inv > 0.94 ? -0.23 * Math.sin((1.24 - q.inv) * 10) : 0;
+  shade.position.set(q.x, 0.061, q.z);
+  giri.body.position.y = -0.028 * bob;
+  gate.visible = !open(q) && !title;
+  grains.forEach((m, i) => {
+    m.visible = !title && !q.collected.has(i);
+    m.rotation.y = time * 2 + i;
+    m.position.y = 1 + Math.sin(time * 3 + i) * 0.11;
+  });
+  bell.visible = !q.foes[1].hp;
+  bell.position.y = 1.39 + bob * 0.162;
+  foes.forEach((f, i) => {
+    const e = q.foes[i],
+      r = rings[i],
+      alive = e.hp > 0;
+    r.shadow.visible = f.root.visible = alive;
+    r.shadow.position.set(e.x, 0.064, e.z);
+    f.root.position.set(e.x, e.flash * 0.89, e.z);
+    f.root.rotation.y = Math.atan2(q.x - e.x, q.z - e.z);
+    f.body.position.y = Math.sin(time * 4) * 0.041;
+    f.body.rotation.x = e.phase === "charge" ? -0.265 : e.flash * 0.87;
+    r.g.visible = alive && e.phase === "charge";
+    r.g.position.set(e.x, 0, e.z);
+    r.inner.scale.setScalar(1 - e.time / (i ? 0.88 : 1.16));
+  });
+  for (const m of sparks)
+    if (m.visible) {
+      const p = m.userData;
+      p.life -= dt;
+      p.dy -= dt * 14;
+      m.position.x += p.dx * dt;
+      m.position.y += p.dy * dt;
+      m.position.z += p.dz * dt;
+      m.visible = p.life > 0;
+    }
+  if (title) {
+    if (portrait) {
+      cam.position.set(0.56, 1.76, 8 + Math.max(4.6, 2.98 / cam.aspect));
+      cam.lookAt(0.56, 1.84, 8);
+    } else {
+      const offset = -cam.aspect * 0.796;
+      cam.position.set(offset, 1.52, 8 + Math.max(3.69, 5.6 / cam.aspect));
+      cam.lookAt(offset, 1.04, 8);
+    }
+  } else {
+    const back = portrait ? 9.3 : 6.6;
+    cam.position.set(q.x * 0.83, portrait ? 6.2 : 4.65, q.z + back);
+    cam.lookAt(q.x * 0.88, 0.59, q.z - 2.48);
+  }
+  arch.visible = title || q.z > -6.5 || cam.position.z < -5.4;
+  petals(time);
+  renderer.render(scene, cam);
+}
+function frame(now) {
+  const dt = Math.min(0.088, (now - previous) / 1000);
+  previous = now;
+  if (mode === "play" || mode === "title") {
+    time += dt;
+    if (mode === "play") update(dt);
+    draw(dt);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
