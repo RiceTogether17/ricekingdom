@@ -102,6 +102,8 @@ function maple(g, x, z, s) {
       4.1 + rand() * 2.5,
       r * Math.sin(a),
     );
+    // Keep low branches clear of the combat camera in both orientations.
+    end.x = lean * Math.min(lean * end.x, (Math.abs(x) - 3.9) / s);
     const base = knots[2 + (i % 3)];
     const twig = tube(t, wood, 0, 0, 0, 0.036, end.distanceTo(base), 0.141, 7);
     twig.position.lerpVectors(base, end, 0.5);
@@ -118,6 +120,7 @@ function maple(g, x, z, s) {
         end.y + rand() - 0.4,
         end.z + rand() - 0.5,
       );
+      plane.position.y = Math.max(plane.position.y, 5.5 / s);
       plane.rotation.set(rand() * 2 - 0.9, rand() * pi, rand() - 0.5);
     }
   }
