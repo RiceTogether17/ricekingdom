@@ -414,10 +414,10 @@
           );
         }
         #talk {
-          bottom: 29%;
+          bottom: 24%;
         }
         #tip.danger {
-          bottom: 29%;
+          bottom: 24%;
           max-width: 80%;
         }
       }
@@ -492,6 +492,52 @@
     #loading{z-index:6;background:#10171e;place-content:center;gap:14px;text-align:center}
 progress{accent-color:#eab65b;width:min(58vw,300px)}
 #settings{position:absolute;left:3vw;top:max(10px,env(safe-area-inset-top));background:#101622ee;border:1px solid #e9bc73;border-radius:5px;color:#ffdda5;padding:.6em;font:600 13px system-ui}
+@media (min-aspect-ratio: 1/1) and (max-width: 800px) {
+  #cover {padding-left: 2vw}
+  main {width:32vw}
+  #cover p {font-size:10px;line-height:1.5}
+  #start {font-size:clamp(12px,2.3vw,16px);padding:.8em 1em;margin:.8em 0}
+  #cover small {font-size:clamp(7px,1.5vw,11px)}
+  h1 {font-size:9vw}
+}
+      /* Keep the crest and type sharp even when the 3D buffer scales down. */
+      main { width:32vw; filter:drop-shadow(0 3px 10px #020613b0) }
+      .crest {display:block;margin:0 auto .65rem;width:clamp(75px,11vw,165px)}
+      #cover h1 {font-size:min(8.6vw,14vh);margin:.09em 0 .18em;line-height:.82;
+        background-image:linear-gradient(#ffdf9d,#fff9e7 28%,#d19a51 51%,#ffe4ad 66%,#faebc9 75%,#d59948);
+        filter:drop-shadow(0 2px 0 #61300f)}
+      #cover h1 span {font-size:.61em;letter-spacing:-.052em}
+      #cover small {font:600 clamp(10px,1.05vw,17px) Georgia,serif;letter-spacing:.38em;color:#ffe6b3}
+      #cover .chapter{display:flex;align-items:center;justify-content:center;gap:.9em;margin:.65em 0}
+      .chapter:before,.chapter:after{content:"";height:1px;background:linear-gradient(to right,transparent,#ffd28c);flex:1}
+      .chapter:after{transform:rotate(180deg)}
+      #start {position:relative;min-width:66%;font:600 clamp(17px,2vw,30px) Georgia,serif;
+        letter-spacing:.12em;color:#ffebbd;padding:.59em .9em;margin:1.2em 0 1em;
+        background:linear-gradient(110deg,#4d090b,#bc3b1b 46%,#771408);
+        clip-path:polygon(0 50%,6% 0,94% 0,100% 50%,94% 100%,6% 100%)}
+      #start:before,#start:after {content:"◆";font-size:.47em;vertical-align:middle;margin:0 1em;color:#ffca77}
+      #cover p {color:#cfdae1;font-weight:400;font-size:clamp(10px,1.03vw,16px);line-height:1.7}
+      #meet,#settings,#bar button {background:#07121ebb;border:1px solid #fbd29480;color:#ffe1ad}
+      #bar .pill {background:linear-gradient(100deg,#04101ae6,#06142099);border:0;border-bottom:1px solid #dfaf66a1;border-radius:0}
+      #goal {font-family:Georgia,serif;font-size:1.15em;letter-spacing:.03em}
+      #bar #goal {background:linear-gradient(90deg,transparent,#061019cc 20% 80%,transparent)}
+      @media (max-aspect-ratio:1/1){
+        main{width:min(76vw,43vh)}
+        #cover h1 {font-size:min(18vw,10vh)}
+        #cover {padding-top:max(7vh,54px);background:linear-gradient(#040813d9,transparent 47%,transparent 78%,#020817c9)}
+        #start {position:fixed;left:50%;transform:translateX(-50%);bottom:6vh;min-width:52vw;margin:0;font-size:22px}
+        main {filter:none}
+        #cover h1 {line-height:.83;filter:drop-shadow(0 2px 0 #39140c) drop-shadow(0 0 8px #011121)}
+        #cover .chapter {background:linear-gradient(90deg,transparent,#091524ed 22% 78%,transparent);padding:.47em 0}
+        #cover small {letter-spacing:.28em}
+        .crest {width:min(20vw,9vh)}
+      }
+      @media (max-height:520px) and (min-aspect-ratio:1/1){
+        .crest {width:15vh;margin:0 auto .15rem}
+        #start {margin:.55em auto;padding:.45em;font-size:15px}
+        #cover small{letter-spacing:.2em;font-size:9px}
+        #cover p {display:none}
+      }
 </style>
   </head>
   <body>
@@ -500,14 +546,23 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
     <section id="cover" hidden><select id="settings" aria-label="Graphics"><option value="auto">Auto</option><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select>
       <button id="meet">Characters</button>
       <main>
-        <small>◆ &nbsp; SAMURICE &nbsp; ◆</small>
+        <svg aria-hidden="true" class="crest" viewBox="0 0 180 88" fill="#ffdb8e">
+          <circle cx="90" cy="43" r="39" fill="#9f260e" stroke="#ffc578" stroke-width="1.4"/>
+          <circle cx="90" cy="43" r="34" fill="none" stroke="#f7ae5e"/>
+          <path d="M4 49Q39 47 58 29L49 45 69 38 52 53ZM176 49Q141 47 122 29L131 45 111 38 128 53Z"/>
+          <path d="M28 58L66 52 57 61ZM152 58L114 52 123 61Z"/>
+          <ellipse cx="90" cy="34" rx="5.5" ry="15"/>
+          <ellipse cx="77" cy="45" rx="5" ry="13" transform="rotate(-36 77 45)"/>
+          <ellipse cx="103" cy="45" rx="5" ry="13" transform="rotate(36 103 45)"/>
+          <path d="M68 56Q90 65 112 56Q92 75 68 56"/>
+        </svg>
+        <small>SAMURICE</small>
         <h1>RICE<br /><span>KINGDOM</span></h1>
-        <small>THE LOST BELL</small><br /><button class="primary" id="start">
-          Begin adventure
+        <small class="chapter">THE LOST BELL</small><button class="primary" id="start">
+          Play
         </button>
         <p>
-          Move with WASD or arrows &nbsp; · &nbsp; Space to jump &nbsp; · &nbsp;
-          J to slash
+          WASD to move &nbsp; · &nbsp; Space to jump &nbsp; · &nbsp; J to slash
         </p>
       </main>
     </section>
@@ -516,7 +571,7 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
       <button id="backCast">Back</button>
       <nav>
         <button id="prevCast" aria-label="Previous character">‹</button>Drag to
-        rotate<button id="nextCast" aria-label="Next character">›</button>
+        turn<button id="nextCast" aria-label="Next character">›</button>
       </nav>
     </section>
     <div id="hud" hidden>
@@ -524,13 +579,13 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
         <div class="pill" id="life"></div>
         <div class="pill" id="count"></div>
         <div class="pill" id="goal"></div>
-        <button id="sound" aria-label="Toggle sound">♫</button
+        <button id="sound" aria-label="Sound">♫</button
         ><button id="pause" aria-label="Pause">Ⅱ</button>
       </div>
       <div id="enemy" hidden><div id="health"></div></div>
       <div id="tip" hidden></div>
       <button id="talk" hidden>Talk to Giri</button>
-      <div id="pad" aria-label="Movement joystick"><div id="stick"></div></div>
+      <div id="pad" aria-label="Move"><div id="stick"></div></div>
       <div id="actions">
         <button id="jump"><b>↑</b>Jump</button
         ><button id="slash"><b>⚔</b>Slash</button>

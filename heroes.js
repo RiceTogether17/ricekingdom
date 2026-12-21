@@ -1,3 +1,5 @@
+import {pick} from "./quality.js";
+import {relief} from "./atmosphere.js"
 import * as T from "three";
 import {
   mesh,
@@ -95,10 +97,25 @@ function riceBody(g, giri) {
     c.fillStyle = shadow;
     c.fillRect(390, 239, 244, 220);
   });
-  skin.bumpMap = grains;
+  skin.normalMap=relief(grains,.53);skin.roughnessMap=grains;skin.emissive.set(0x291912);
   skin.bumpScale = 0.024;
   skin.roughness = 0.54;
   finish(skin, 0.33);
+  // Warm transmission along the rice silhouette, muted on soy patches.
+  const rimLight=skin.onBeforeCompile
+  skin.onBeforeCompile=shader=>{
+    rimLight(shader)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float wrapLight=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+      float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+      float baseShade=smoothstep(-.7,.4,normal.y);
+      outgoingLight*=mix(vec3(.51,.49,.65),vec3(1.03,1.,1.),baseShade);
+      outgoingLight+=vec3(.39,.18,.044)*wrapLight*diffuseColor.rgb;
+      outgoingLight+=pow(1.-facing,4.)*vec3(.25,.84,1.23)*max(.0,normal.x+normal.y);
+      #include <opaque_fragment>
+    `)
+  }
+  skin.customProgramCacheKey=()=>"rice-wrap"
   sculpt(
     g,
     skin,
@@ -116,8 +133,8 @@ function riceBody(g, giri) {
       [1.677, 0.185, 0.16],
       [1.692, 0, 0],
     ],
-    76,
-    55,
+    pick(60,88,116),
+    pick(42,64,80),
     ([x, y, z], a, t) => {
       const r =
         1 +
@@ -127,9 +144,9 @@ function riceBody(g, giri) {
     },
   );
 }
-function rikuFace(g) {
+function rikuFace(g,body,eyes) {
   for (const s of [-1, 1]) {
-    const eye = group(g, s * 0.222, 1.043, 0.547);
+    const eye = group(body, s * 0.222, 1.043, 0.547);
     eye.rotation.y = s * 0.24;
     for (const [r, c, z] of [
       [0.104, 0x688144, 0],
@@ -163,6 +180,7 @@ function rikuFace(g) {
       ],
       0.007,
     );
+    batch(eye); eyes.push(eye);
   }
   line(
     g,
@@ -210,7 +228,7 @@ function headband(g) {
       c.fillRect(0, i, 512, 1);
     }
   });
-  band.bumpMap = weave.map;
+  weave.map.colorSpace=T.NoColorSpace;band.normalMap=relief(weave.map,.4);band.roughnessMap=weave.map;
   band.bumpScale = 0.002;
   const wrap = sculpt(
     g,
@@ -265,7 +283,7 @@ function banknote(g) {
     c.fillText("RK 010238", -178, 39);
   });
   finish(note, 0.06);
-  const paper = new T.PlaneGeometry(0.411, 0.64, 18, 24);
+  const paper = new T.PlaneGeometry(0.54, 0.64, 18, 24);
   const pos = paper.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
@@ -273,7 +291,7 @@ function banknote(g) {
     pos.setZ(
       i,
       0.651 -
-        0.435 * x * x -
+        0.39 * x * x -
         0.375 * y * y -
         0.066 * Math.pow(Math.max(0, -y) / 0.32, 5),
     );
@@ -573,7 +591,7 @@ export function hero(scene, giri = false) {
   let grip;
   if (giri) giriFace(solid);
   else {
-    rikuFace(solid);
+    rikuFace(solid,body,eyes);
     headband(solid);
     banknote(solid);
     grip = buildKatana(body, blade);
@@ -647,10 +665,16 @@ export function poseHero(actor, q, t, dt) {
   actor.eyes.forEach(
     (e) =>
       (e.scale.y =
-        0.089 * (1 - 0.94 * Math.pow(Math.max(0, Math.cos(t * 1.91)), 120))),
+        (actor.grip ? 1 : 0.089) * (1 - 0.94 * Math.pow(Math.max(0, Math.cos(t * 1.91 + (actor.grip ? 2 : 1))), pick(76,100,120)))),
   );
+  if(actor.air && !airborne) actor.landing=1;
+  actor.air=airborne;
+  const land=actor.landing??0;
+  const press=pick(.08,.12,.15)*land*Math.cos((1-land)*5)-.048*airborne;
+  actor.body.scale.set(1+press*.5,1-press,1+press*.5);
+  actor.landing=Math.max(0,land-dt*4);
   actor.tails.forEach((tie, i) => {
     tie.rotation.y = -0.63 - 0.46 * actor.run + 0.11 * Math.sin(t * 5 + i);
-    tie.rotation.z = 0.14 * Math.sin(t * 6 + i);
+    tie.rotation.z = pick(.11,.15,.19) * Math.sin(t * (6+actor.run*6) + i) + .22*airborne - .28*land;
   });
 }
