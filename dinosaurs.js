@@ -1,3 +1,4 @@
+import {pick} from "./quality.js";
 import {relief} from "./atmosphere.js"
 import * as T from "three";
 import { ball, group, box, batch, texture, pi, rand, mesh } from "./models.js";
@@ -80,8 +81,8 @@ function crown(g, s) {
       [0.44, 0.054, 0.068, -0.175, s * 0.189],
       [0.602, 0, 0, -0.131, s * 0.168],
     ],
-    24,
-    22,
+    pick(20,28,36),
+    pick(18,24,32),
   );
   horn.position.set(0.496 * s, 2.017, 0.094);
   const cuff = sculpt(
@@ -157,8 +158,8 @@ function face(head, boss, skin, eyes) {
       [2.144, 0.366, 0.365, 0.047],
       [2.18, 0, 0, 0.054],
     ],
-    52,
-    44,
+    pick(44,64,88),
+    pick(36,52,72),
   );
   for (const s of [-1, 1]) {
     const side = group(head, s * 0.389, 1.74, 0.699);
