@@ -233,6 +233,7 @@ function begin() {
   ac?.resume();
   if (mode !== "pause") {
     q = create();
+    follow=null;
     q.tip = "Giri  •  Find five grains and ring the bell!";
     q.tipTime = 3.6;
     for (const p of sparks) p.visible = false;
@@ -343,6 +344,33 @@ function update(dt) {
   el("tip").classList.toggle("danger", !!active);
   el("tip").textContent = active?.phase === "charge" ? "Jump!" : q.tip;
 }
+let follow=null
+function chase(dt){
+  const boss=q.foes[1]
+  // Start easing out on the approach so the whole red ring stays in view.
+  const arena=boss.hp && open(q) ? T.MathUtils.smoothstep(-q.z,13.5,18) : 0
+  if(!follow) follow={x:q.x,z:q.z,vx:0,vz:0,wide:arena}
+  const f=follow, damp=T.MathUtils.damp
+  const speed=Math.max(.001,dt)*5.55
+  f.vx=damp(f.vx,clamp((q.x-f.x)/speed,-1,1),6,dt)
+  f.vz=damp(f.vz,clamp((q.z-f.z)/speed,-1,1),6,dt)
+  f.x=q.x; f.z=q.z
+  f.wide=damp(f.wide,arena,4,dt)
+  const x=T.MathUtils.lerp(q.x,boss.x,.46*f.wide)
+  const z=T.MathUtils.lerp(q.z,boss.z,.33*f.wide)
+  const back=(portrait?9.3:6.6)+f.wide*(portrait?3.8:2.1)
+  // House eaves end at |x|=4.377. Keep the camera and near plane inside the lane.
+  const target=new T.Vector3(clamp(.84*x,-3.64,3.64),(portrait?5.65:3.97)+f.wide*1.93,z+back)
+  if(!f.aim){
+    cam.position.copy(target)
+    f.aim=new T.Vector3(x,.59,z-2.48)
+  }
+  cam.position.lerp(target,1-Math.exp(-dt*pick(10,8,7)))
+  const lead=pick(.55,.81,.94)*(1-f.wide)
+  target.set(x*.94+lead*f.vx,.59+.29*q.y+.28*f.wide,z-2.48+lead*f.vz+1.6*f.wide)
+  f.aim.lerp(target,1-Math.exp(-dt*12))
+  cam.lookAt(f.aim)
+}
 function draw(dt) {
   if (mode === "cast") {
     cast.draw(time, dt);
@@ -417,9 +445,7 @@ function draw(dt) {
       cam.lookAt(offset, 1.015, 8);
     }
   } else {
-    const back = portrait ? 9.3 : 6.6;
-    cam.position.set(q.x * 0.83, portrait ? 5.65 : 3.97, q.z + back);
-    cam.lookAt(q.x * 0.88, 0.59, q.z - 2.48);
+    chase(dt);
   }
   arch.visible = title || q.z > -6.5 || cam.position.z < -5.4;
   petals(time,q,cam);
