@@ -120,12 +120,15 @@ export function glowMap() {
   });
 }
 export function lighting(scene, renderer) {
-  scene.fog = new T.FogExp2(0x52677c, 0.043);
-  const moon = new T.DirectionalLight(0xabe2ff, 4.78);
+  renderer.toneMapping=T.ACESFilmicToneMapping
+  renderer.outputColorSpace=T.SRGBColorSpace
+  renderer.toneMappingExposure=1.08
+  scene.fog = new T.FogExp2(0x364d69, 0.046);
+  const moon = new T.DirectionalLight(0x91caff, 4.25);
   moon.position.set(10, 16, -22);
   moon.target.position.set(0, 0, -8);
   scene.add(moon, moon.target, new T.HemisphereLight(0xb6d5f8, 0x715a58, 1.04));
-  const key = new T.DirectionalLight(0xffdcaf, 1.76);
+  const key = new T.DirectionalLight(0xffd09b, 1.24);
   key.position.set(-5, 3, 4);
   scene.add(key);
   // Cache the environment's shadow map. Movers use soft contact shadows.
@@ -159,9 +162,11 @@ export function lighting(scene, renderer) {
  void main(){
  vec3 v=normalize(dir);
  float d=distance(v,normalize(vec3(.117,.29,-1.)));
- vec3 hue=mix(vec3(.51,.61,.64),vec3(.027,.062,.118),smoothstep(.0,.44,v.y));
- hue+=vec3(.54,.7,.76)*exp(-d*8.)+vec3(.42,.37,.31)*(1.-smoothstep(.073,.074,d));
+ vec3 hue=mix(vec3(.13,.22,.32),vec3(.003,.008,.03),smoothstep(.0,.44,v.y));
+ hue+=vec3(.54,.7,.76)*exp(-d*8.)+vec3(3.9,3.6,3.1)*(1.-smoothstep(.073,.074,d));
  gl_FragColor=vec4(hue,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
  }`,
     }),
     0,
@@ -169,6 +174,32 @@ export function lighting(scene, renderer) {
     0,
   );
   sky.renderOrder = -2;
+  // Capture only the HDR sky. No recursion or per-frame cubemap refresh.
+  const reflectionSky=new T.Scene()
+  reflectionSky.add(sky.clone())
+  const env=new T.PMREMGenerator(renderer)
+  let target
+  function setSky(){
+    if(!pick(false,true,true)) {scene.environment=null;return}
+    if(!target)target=env.fromScene(reflectionSky,0,0.1,130)
+    scene.environment=target.texture
+    scene.environmentIntensity=pick(0,.36,.52)
+  }
+  setSky()
+  let lastEnvSize=resolution
+  const shafts=[]
+  for(let i=0;i<9;i++){
+    const beam=mesh(scene,new T.PlaneGeometry(3.5,12),new T.ShaderMaterial({
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      uniforms:{strength:{value:.1}},
+      vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec2 v;uniform float strength;void main(){
+        float a=1.-smoothstep(0.,.48-.31*v.y,abs(v.x-.5));
+        gl_FragColor=vec4(.59,.79,1.,a*strength*sin(v.y*3.14159));
+        #include <colorspace_fragment>
+      }`}),i%2?1.7:-1.8,4,5-i*4)
+    beam.rotation.z=-.59;shafts.push(beam)
+  }
   const glow = glowMap();
   const mistMap = surface(256, (c, n) => {
     for (let i = 0; i < 400; i++) {
@@ -199,7 +230,7 @@ export function lighting(scene, renderer) {
     scene.add(m);
     mist.push(m);
   }
-  const fire = new T.PointLight(0xffb85c, 4, 5, 1.6);
+  const fire = new T.PointLight(0xff993b, 4, 5, 1.6);
   scene.add(fire);
   return (cam, t, pos, title, impact) => {
     const next=pick(512,1024,2048)
@@ -207,6 +238,12 @@ export function lighting(scene, renderer) {
       moon.shadow.map?.dispose();moon.shadow.map=null;moon.shadow.mapSize.set(next,next)
       renderer.shadowMap.needsUpdate=true
     }
+    if(next!==lastEnvSize){setSky();lastEnvSize=next}
+    shafts.forEach((m,i)=>{
+      const d=cam.position.z-m.position.z
+      m.visible=i<pick(0,9,9)&&d>3&&d<32&&(i%2===0||pick(false,false,true))
+      if(m.visible)m.material.uniforms.strength.value=pick(0,.05,.094)*T.MathUtils.smoothstep(d,3,9)*(1+.14*Math.sin(t+i))
+    })
     sky.position.copy(cam.position);
     fire.position.set(pos.x - 1.9, 1.83, pos.z + 1.55);
     fire.intensity = (title ? 3 : 2) + Math.sin(t * 4) * 0.23 + impact * 10;
