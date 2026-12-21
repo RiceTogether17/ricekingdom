@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Rice Kingdom · The Lost Bell</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        touch-action: none;
+        user-select: none;
+      }
+      body {
+        margin: 0;
+        background: #133839;
+        color: #fff8db;
+        font-family: system-ui, sans-serif;
+        overflow: hidden;
+        font-weight: 800;
+      }
+      canvas,
+      section {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      section {
+        display: grid;
+        place-items: center;
+      }
+      #cover {
+        background: linear-gradient(
+          90deg,
+          #102c39ed,
+          #143e4480 40%,
+          transparent 68%
+        );
+        justify-items: start;
+        padding-left: 7vw;
+      }
+      main {
+        text-align: center;
+        filter: drop-shadow(0 4px 0 #31233355);
+      }
+      h1 {
+        font-size: min(9.3vw, 16vh);
+        font-family: Georgia, serif;
+        line-height: 0.81;
+        margin: 0.17em 0 0.26em;
+        letter-spacing: -0.065em;
+        color: #fffbe3;
+        text-shadow:
+          0 0.05em #884025,
+          0 0.09em #3d2830;
+        -webkit-text-stroke: 0.012em #673120;
+      }
+      h1 span {
+        font-size: 0.72em;
+        color: #ffcf56;
+        letter-spacing: -0.07em;
+      }
+      small {
+        font-size: clamp(10px, 1.32vw, 18px);
+        letter-spacing: 0.27em;
+        color: #ffe49d;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        border: 2px solid #ffe5a0;
+        border-radius: 40px;
+        background: #173f48;
+        box-shadow: 0 4px #14233866;
+      }
+      button:active {
+        translate: 0 3px;
+      }
+      .primary {
+        padding: 0.75em 2.1em;
+        background: linear-gradient(#ff7940, #cf3619);
+        box-shadow:
+          0 5px #85291a,
+          0 9px #231e2944;
+        font-size: clamp(16px, 2vw, 26px);
+        margin: 1.15em 0;
+      }
+      #cover p {
+        margin: 0;
+        font-size: clamp(10px, 1.2vw, 17px);
+        text-shadow: 0 2px 3px #14343c;
+      }
+      #hud {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        font-size: clamp(12px, 1.6vw, 19px);
+      }
+      #bar {
+        display: flex;
+        gap: 0.4em;
+        align-items: center;
+        padding: calc(env(safe-area-inset-top) + 12px) 3vw 0;
+      }
+      .pill,
+      #tip {
+        background: #112e3ceb;
+        border: 1px solid #ffe5a0aa;
+        border-radius: 26px;
+        padding: 0.5em 0.88em;
+        text-align: center;
+        box-shadow: 0 3px 0 #11222b33;
+      }
+      #life {
+        color: #ff7666;
+        letter-spacing: 0.08em;
+      }
+      #count {
+        color: #ffdf71;
+      }
+      #goal {
+        margin: auto;
+      }
+      #hud button,
+      #pad {
+        pointer-events: auto;
+      }
+      #bar button {
+        width: 42px;
+        height: 42px;
+      }
+      #tip {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        top: 21%;
+        white-space: nowrap;
+      }
+      #tip.danger {
+        top: auto;
+        bottom: 7%;
+        max-width: 38%;
+        white-space: normal;
+      }
+      #enemy {
+        position: absolute;
+        top: 14%;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #432a38;
+        border: 2px solid #fff6ca;
+        border-radius: 20px;
+        width: min(36vw, 290px);
+        overflow: hidden;
+      }
+      #health {
+        height: 11px;
+        background: linear-gradient(90deg, #ff4737, #ffae40);
+      }
+      #talk {
+        position: absolute;
+        left: 50%;
+        bottom: 12%;
+        transform: translateX(-50%);
+        padding: 0.64em 1em;
+      }
+      #pad,
+      #actions {
+        position: absolute;
+        bottom: max(5%, env(safe-area-inset-bottom));
+        display: flex;
+        align-items: center;
+      }
+      #pad {
+        left: 5%;
+        background: #14353b77;
+        width: clamp(92px, 23vmin, 146px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        border: 2px solid #fff9;
+        justify-content: center;
+      }
+      #stick {
+        background: radial-gradient(at 30% 25%, #fffbdb, #dbaf60);
+        border-radius: 50%;
+        width: 46%;
+        height: 46%;
+        box-shadow: 0 5px #704124;
+      }
+      #actions {
+        right: 4%;
+        gap: 1.2vw;
+      }
+      #actions button {
+        width: clamp(64px, 17vmin, 108px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: linear-gradient(#348f94, #12405a);
+        font-size: 1em;
+      }
+      #actions b {
+        display: block;
+        font-size: 2em;
+        line-height: 1;
+      }
+      #actions #slash {
+        background: linear-gradient(#ff8843, #c93826);
+      }
+      #panel {
+        background: #102839aa;
+        text-align: center;
+      }
+      article {
+        background: #163943;
+        border: 2px solid #ffdc86;
+        border-radius: 28px;
+        padding: 1em 2em;
+        max-width: 90%;
+      }
+      article p {
+        max-width: 28em;
+        line-height: 1.55;
+      }
+      h2 {
+        font: 900 min(7vw, 6vh) Georgia;
+        margin: 0.3em;
+        color: #ffdc70;
+      }
+      #home {
+        padding: 0.7em 1em;
+        margin-left: 10px;
+      }
+      @media (max-aspect-ratio: 1/1) {
+        #cover {
+          padding: 7vh 0 0;
+          align-items: start;
+          justify-items: center;
+          background: linear-gradient(#132c3cd9, transparent 53%);
+        }
+        h1 {
+          font-size: min(16vw, 11vh);
+        }
+        #cover p {
+          display: none;
+        }
+        #bar {
+          flex-wrap: wrap;
+        }
+        #goal {
+          order: 5;
+          position: absolute;
+          top: calc(env(safe-area-inset-top) + 62px);
+          left: 50%;
+          transform: translateX(-50%);
+          white-space: nowrap;
+        }
+        #sound {
+          margin-left: auto;
+        }
+        #enemy {
+          top: 17%;
+        }
+        #tip {
+          top: 24%;
+        }
+      }
+      @media (max-height: 420px) {
+        #tip {
+          top: 23%;
+        }
+        #enemy {
+          top: 18%;
+        }
+        article {
+          font-size: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <section id="cover">
+      <main>
+        <small>◆ &nbsp; SAMURICE &nbsp; ◆</small>
+        <h1>RICE<br /><span>KINGDOM</span></h1>
+        <small>THE LOST BELL</small><br /><button class="primary" id="start">
+          Start adventure &nbsp; ▶︎
+        </button>
+        <p>
+          Move with WASD or arrows &nbsp; · &nbsp; Space to jump &nbsp; · &nbsp;
+          J to slash
+        </p>
+      </main>
+    </section>
+    <div id="hud" hidden>
+      <div id="bar">
+        <div class="pill" id="life"></div>
+        <div class="pill" id="count"></div>
+        <div class="pill" id="goal"></div>
+        <button id="sound" aria-label="Toggle sound">♫</button
+        ><button id="pause" aria-label="Pause">Ⅱ</button>
+      </div>
+      <div id="enemy" hidden><div id="health"></div></div>
+      <div id="tip" hidden></div>
+      <button id="talk" hidden>Talk to Giri</button>
+      <div id="pad" aria-label="Movement joystick"><div id="stick"></div></div>
+      <div id="actions">
+        <button id="jump"><b>↑</b>Jump</button
+        ><button id="slash"><b>⚔</b>Slash</button>
+      </div>
+    </div>
+    <section id="panel" hidden>
+      <article>
+        <small>RICE KINGDOM</small>
+        <h2 id="title"></h2>
+        <p id="copy"></p>
+        <button class="primary" id="next"></button
+        ><button id="home">Home</button>
+      </article>
+    </section>
+    <noscript>Enable JavaScript to play.</noscript><!--bundle-->
+  </body>
+</html>
