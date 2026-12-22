@@ -30,15 +30,16 @@ export async function loadRikuSculpt() {
     finish(base,.23);
     const pearl = new T.MeshPhysicalMaterial({
       name:"Moist rice – studio/high",
-      color:base.color,map:base.map,normalMap:base.normalMap,normalScale:base.normalScale,
+      vertexColors:!!hi.geometry.getAttribute("color"),
+      color:hi.material.color,map:hi.material.map,
       roughness:base.roughness,roughnessMap:base.roughnessMap,
       metalness:base.metalness,metalnessMap:base.metalnessMap,
-      clearcoat:.30,clearcoatRoughness:.34,
-      clearcoatNormalMap:base.normalMap,clearcoatNormalScale:new T.Vector2(.48,.48),
-      sheen:.18,sheenColor:new T.Color(0xffdfb6),sheenRoughness:.66,
-      specularIntensity:.92,
+      clearcoat:.72,clearcoatRoughness:.15,
+
+      sheen:.12,sheenColor:new T.Color(0xffdfb6),sheenRoughness:.53,
+      specularIntensity:1.0,
     });
-    finish(pearl,.28);
+    finish(pearl,.025);
     const rimLight=pearl.onBeforeCompile;
     pearl.onBeforeCompile=shader=>{
       rimLight(shader);
@@ -47,15 +48,15 @@ export async function loadRikuSculpt() {
         // Warm light bleeding through the starchy grain rim. Soy retains a
         // darker, glossy caramel finish rather than a plastic white highlight.
         float riceMask = smoothstep(.19,.64,diffuseColor.g);
-        outgoingLight += diffuseColor.rgb * vec3(.20,.114,.066) * grains * riceMask;
+        outgoingLight += diffuseColor.rgb * vec3(.16,.09,.045) * grains * riceMask;
         #include <opaque_fragment>
       `);
     };
-    pearl.customProgramCacheKey=()=>"riku-pearl-physical-v2";
+    pearl.customProgramCacheKey=()=>"riku-pearl-physical-v3";
     hi.material=pearl;
     const detail=tier=>{
-      hi.visible=tier>0;
-      lo.visible=tier===0;
+      hi.visible=tier===2;
+      lo.visible=tier<2;
     };
     detail(0);
     return {model,hands,detail};

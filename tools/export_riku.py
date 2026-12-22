@@ -37,14 +37,43 @@ def meshgrid(name,file,mat):
   for loop in poly.loop_indices:uv[loop].uv=flat[mesh.loops[loop].vertex_index]
  bm=bmesh.new();bm.from_mesh(mesh);bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=.00001);bm.to_mesh(mesh);bm.free();mesh.update()
  return ob
-meshgrid('Riku sculpted rice shell high','rice-mesh.npz',rice)
+# High uses real kernels, with actual normals rather than a duplicate
+# height texture. Keep object named identically for the same runtime rig.
+highRice=rice.copy();highRice.name='Opaque pearl grain albedo'
+for node in highRice.node_tree.nodes:
+ if node.type=='TEX_IMAGE' and node.image.name.startswith('rice-colour'):
+  node.image=bpy.data.images.load(str(out/'rice-high.jpg'),check_existing=True)
+ if node.type=='NORMAL_MAP':
+  for link in list(node.outputs['Normal'].links):highRice.node_tree.links.remove(link)
+data=np.load(out/'rice-high.npz')
+verts=[xyz(p) for p in data['pos']]
+mesh=bpy.data.meshes.new('Riku sculpted rice shell high')
+mesh.from_pydata(verts,[],data['faces'].tolist());mesh.update()
+uv=mesh.uv_layers.new(name='Atlas').data
+flat=data['uv']
+for poly in mesh.polygons:
+ poly.use_smooth=True
+ for loop in poly.loop_indices:uv[loop].uv=flat[mesh.loops[loop].vertex_index]
+ob=bpy.data.objects.new(mesh.name,mesh);bpy.context.collection.objects.link(ob);ob.data.materials.append(highRice)
+# A little trapped-light occlusion at the base of each rice kernel.
+col=mesh.color_attributes.new(name="Color",type="BYTE_COLOR",domain="POINT")
+for vertex in mesh.vertices:
+ value=float(data['ambient'][vertex.index]);col.data[vertex.index].color=(value,value,value,1)
+# The albedo remains the authored reference-guided UV texture. Vertex
+# colour attenuates only the hidden root of each three-dimensional grain.
+nodes=highRice.node_tree.nodes;links=highRice.node_tree.links
+bsdf=nodes.get('Principled BSDF')
+image_node=next(n for n in nodes if n.type=='TEX_IMAGE' and n.image.name.startswith('rice-high'))
+
+
+
 meshgrid('Riku sculpted rice shell low','rice-mobile.npz',rice)
 meshgrid('Riku woven headband','cloth-mesh.npz',cloth)
 # Back cloth knot: compressed, asymmetrical volumes whose creases continue
 # into the two independent animated tails in the runtime rig.
 for k,(x,y,z,sx,sy,sz,rot) in enumerate([
  (-.303,1.29,-.642,.12,.111,.086,0),
- (-.47,1.31,-.629,.173,.112,.076,-.25),
+ (-.54,1.29,-.60,.178,.12,.085,-.25),
  (-.145,1.31,-.643,.166,.107,.076,.27)]):
  bpy.ops.mesh.primitive_uv_sphere_add(segments=40,ring_count=24,location=xyz((x,y,z)))
  ob=bpy.context.object;ob.name='Back knot '+str(k);ob.scale=(sx,sz,sy);ob.rotation_euler[1]=rot
@@ -57,7 +86,7 @@ def srgb(rgb):
  return tuple((v/255/12.92 if v/255<=.04045 else ((v/255+.055)/1.055)**2.4) for v in rgb)
 armPaint=bpy.data.materials.new("Sculpted rice hand");armPaint.use_nodes=True
 nodes=armPaint.node_tree.nodes;links=armPaint.node_tree.links
-bsdf=nodes.get("Principled BSDF");bsdf.inputs["Roughness"].default_value=.32
+bsdf=nodes.get("Principled BSDF");bsdf.inputs["Roughness"].default_value=.24
 col=nodes.new("ShaderNodeVertexColor");col.layer_name="Color";links.new(col.outputs["Color"],bsdf.inputs["Base Color"])
 for s in (-1,1):
  bits=[]
@@ -83,14 +112,28 @@ for s in (-1,1):
  smooth=ob.modifiers.new("Rice finger blend","SMOOTH");smooth.factor=.62;smooth.iterations=4;bpy.ops.object.modifier_apply(modifier=smooth.name)
  dec=ob.modifiers.new("Mobile hand topology","DECIMATE");dec.ratio=.48;bpy.ops.object.modifier_apply(modifier=dec.name)
  color=ob.data.color_attributes.new(name="Color",type="BYTE_COLOR",domain="POINT")
- ivory=np.array(srgb((250,238,221)));soy=np.array(srgb((140,63,21)))
+ ivory=np.array(srgb((250,238,221)));soy=np.array(srgb((174,85,21)))
  for vert in ob.data.vertices:
   x,y,z=vert.co;v=float(z);u=float(x)*s;front=float(-y)
   stain=np.clip((-u+.035*math.sin(v*29+front*25)-.012)/.10,0,1)
   stain*=np.clip((v+.265)/.08,0,1)
+  stain=max(stain,float(np.clip((.055-u+.018*math.sin(v*27+front*17))/0.055,0,1)*np.clip((v+.26)/.085,0,1)*np.clip((front+.035)/.08,0,1)))
   a=ivory*(1-stain)+soy*stain;color.data[vert.index].color=(*a,1)
  for poly in ob.data.polygons:poly.use_smooth=True
+ for vert in ob.data.vertices:
+  x,y,z=vert.co; relief=.0045*math.sin(x*58+z*28)*math.cos(y*55-z*20);vert.co+=vert.normal*relief
  ob.data.materials.append(armPaint)
+# The approved sheet's actual paper artwork, rectified to a texture on
+# the curved 3D note. This is not a billboard: only the paper is sampled.
+note=bpy.data.materials.new('Approved reference paper');note.use_nodes=True
+nodes=note.node_tree.nodes;links=note.node_tree.links;bsdf=nodes.get('Principled BSDF');bsdf.inputs['Roughness'].default_value=.82
+tex=nodes.new('ShaderNodeTexImage');tex.image=bpy.data.images.load(str(Path(__file__).resolve().parent.parent/'assets/riku-note-reference.jpg'));links.new(tex.outputs['Color'],bsdf.inputs['Base Color'])
+U,V=np.meshgrid(np.linspace(0,1,39),np.linspace(0,1,34))
+x=(U-.5)*.743;y=(V-.5)*.64
+z=.700+.054*np.clip((y+.04)/.33,0,1)+.029*np.clip((-y-.17)/.15,0,1)-.49*x*x-.375*y*y-.104*np.power(np.maximum(0,-y)/.32,5)+.005*np.sin(x*17+y*4)
+P=np.stack([x,y+.394+.003*np.cos(16*x+2*y),z],axis=-1)
+np.savez(out/'note.npz',pos=P.astype('float32'),uv=np.stack([U,V],axis=-1).astype('float32'))
+meshgrid('Riku reference note','note.npz',note)
 target.parent.mkdir(parents=True,exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=str(target),export_format='GLB',export_image_format='AUTO',export_yup=True,export_apply=True)
 print('Saved',target,target.stat().st_size)

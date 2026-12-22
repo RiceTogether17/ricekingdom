@@ -12,11 +12,27 @@ export function gallery(actors, scene, present) {
   const el = (id) => document.getElementById(id);
   const panel = el("gallery");
   const names = ["Riku", "Giri", "Little Dino", "Big Dino"];
-  const sun = new T.DirectionalLight(0xffe7cd, 2.55);
+  const sun = new T.DirectionalLight(0xffe7cd, 1.9);
   sun.position.set(-3, 4, 4);
-  const rim = new T.DirectionalLight(0xc6ddff, 3.25);
+  const rim = new T.DirectionalLight(0xe1e9ff, 1.65);
   rim.position.set(2, 3, -3);
-  stage.add(sun, rim, new T.HemisphereLight(0xe6f2ff, 0xffc8a7, 1.04));
+  stage.add(sun, rim, new T.HemisphereLight(0xf2edec, 0xd4a78a, .63));
+  // Original studio softboxes in a tiny equirectangular lighting map.
+  // High rice kernels now reflect broad highlights like the reference
+  // photos, with no image fetch or fake baked highlight painted on them.
+  const w=256,h=128,px=new Float32Array(w*h*4);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const u=i/w,v=j/h,idx=(j*w+i)*4;
+    const box=(x,y,a,b)=>Math.exp(-Math.pow((u-x)/a,8)-Math.pow((v-y)/b,8));
+    const key=box(.59,.69,.070,.12)*5.5,rim=box(.11,.70,.043,.085)*3.7;
+    const fill=box(.89,.53,.092,.12)*1.4;
+    px[idx]=.15+key+rim*.82+fill;px[idx+1]=.12+key*.88+rim*.96+fill*.97;
+    px[idx+2]=.10+key*.73+rim+fill*.94;px[idx+3]=1;
+  }
+  const studio=new T.DataTexture(px,w,h,T.RGBAFormat,T.FloatType);
+  studio.mapping=T.EquirectangularReflectionMapping;studio.needsUpdate=true;
+  stage.environment=studio;stage.environmentIntensity=.51;
+  stage.userData.studio=true;
   const bg = document.createElement("canvas");
   bg.width = bg.height = 256;
   const c = bg.getContext("2d"),

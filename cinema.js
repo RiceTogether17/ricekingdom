@@ -31,7 +31,7 @@ export function cinema(renderer){
  const hdr=renderer.extensions.has("EXT_color_buffer_float")
  const size=new T.Vector2()
  return (scene,camera,t,focus=0)=>{
-   if(!quality.tier||!hdr){
+   if(!quality.tier||!hdr||scene.userData.studio){
      if(pipe){
        grade.lut.dispose()
        for(const pass of pipe.passes)pass.dispose?.()

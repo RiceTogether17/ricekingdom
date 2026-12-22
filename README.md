@@ -21,7 +21,7 @@ Move close to Giri to see his tip button. Slash within reach of a dinosaur to tu
 
 ## Graphics
 
-Auto starts from device capabilities and adjusts resolution and quality with sustained frame times. Low uses direct rendering, baked shading and contact shadows. Medium adds sky reflections, light shafts, bloom and colour grading on supported devices. High increases shadow resolution and adds film grain and depth of field in Characters and at the bell. Select a level on the title screen to lock the effects tier. Auto still adjusts render scale within that level. The game stops drawing when hidden.
+Auto starts from device capabilities and adjusts resolution and quality with sustained frame times. Low uses direct rendering, baked shading and contact shadows. Medium adds sky reflections, light shafts, bloom and colour grading on supported devices. High increases shadow resolution and adds film grain and depth of field at the bell. Characters uses fixed softbox studio lighting without cinematic post-processing to show the actual geometry. Select a level on the title screen to lock the effects tier. Auto still adjusts render scale within that level. The game stops drawing when hidden.
 
 ## Project structure
 
@@ -41,15 +41,17 @@ The gallery reuses the four gameplay models. `sculpture.js` builds curved surfac
 
 ### Rebuild the authored Riku asset (optional art workflow)
 
-Riku's embedded GLB contains the original high-detail and mobile rice shells,
-woven headband and knot, plus voxel-fused hands. The source is in
+Riku's embedded GLB contains over 1,000 individually modelled rice kernels
+on the high-detail body, a separate mobile shell, woven headband and knot,
+curved note, and voxel-fused hands. The two small accessory texture files
+are cropped from the approved original character sheet (only the paper and
+headband print, not the character silhouette). The source is in
 `tools/bake_riku.py` and `tools/export_riku.py`. The game loads the binary
 offline through the bundled Three.js GLTFLoader and MeshoptDecoder; Giri
 still uses the procedural rig. No toolchain is required to play or build.
 
 To regenerate the GLB from the same procedural sculpt in Blender 4.3, use a
-Python environment with NumPy, SciPy and Pillow and the local Noto Serif CJK
-font, then run (from the repository root):
+Python environment with NumPy, SciPy and Pillow, then run (from the repository root):
 
 ```sh
 python tools/bake_riku.py
@@ -61,5 +63,6 @@ npm test && npm run build
 
 The optional art toolchain is not part of the runtime. The GLB embeds all
 textures, including rice normal, colour and roughness atlases and the woven
-cloth atlas. Low graphics uses the smaller rice mesh; Medium/High use the
-more detailed sculpture with softer, layered rice highlights.
+cloth atlas. Low and Medium use the smaller rice mesh; High uses the individually
+tessellated, rounded rice kernels with a clearcoat material. The gallery
+uses original procedural studio softboxes and the same gameplay actors.

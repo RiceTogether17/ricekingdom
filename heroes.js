@@ -94,7 +94,7 @@ function riceBody(g, body, giri) {
 }
 function rikuFace(g, body, eyes, baked = false) {
   for (const s of [-1, 1]) {
-    const eye = group(body, s * 0.255, 1.047, 0.551);
+    const eye = group(body, s * (baked ? .230 : .255), 1.047, baked ? .532 : .551);
     eye.rotation.x = -0.18;
     eye.rotation.y = s * 0.31;
     eye.rotation.z = s * 0.095;
@@ -109,13 +109,13 @@ function rikuFace(g, body, eyes, baked = false) {
         0,
         0,
         z,
-      ).scale.set(1, 0.85, 0.38);
+      ).scale.set(1, 0.85, 0.45);
     }
     // Speckled tea-green rim follows the upper edge, not an eyebrow.
     // The small irregular dots lie immediately against the eyelid.
-    for (let i = 0; !baked && i < 24; i++) {
+    for (let i = 0; i < (baked ? 20 : 24); i++) {
       const f = ((i * .6180339) % 1), u = (f - 0.5) * .232;
-      const v = .005 + .016 * Math.sin(f * pi) + .019 * Math.sin(i * 2.4);
+      const v = .002 + .009 * Math.sin(f * pi) + .006 * Math.sin(i * 2.4);
       ball(eye, [0x748b43, 0xb0b57d, 0x8b9b5c][i % 3],
         u, v, .013 + .020 * (1-u*u/.014), .003 + .002 * Math.sin(i*8)**2);
     }
@@ -134,8 +134,8 @@ function rikuFace(g, body, eyes, baked = false) {
   }
   if (baked) {
     // A shallow, natural deadpan mouth, never a smile or rectangular bar.
-    ball(g, 0x21100e, 0, .883, .632, .086, .0155, .018);
-    ball(g, 0x6b3226, 0, .879, .648, .052, .004, .004);
+    ball(g, 0x21100e, 0, .883, .614, .086, .0155, .018);
+    ball(g, 0x6b3226, 0, .879, .630, .052, .004, .004);
   } else {
   line(
     g,
@@ -733,11 +733,11 @@ export function hero(scene, giri = false, bakedRiku = null) {
   else {
     rikuFace(solid, body, eyes, !!baked);
     if (!baked) headband(solid);
-    banknote(solid, !!baked);
+    if (!baked) banknote(solid, false);
     grip = buildKatana(body, blade, !!baked);
     const tieMaterial = baked ? new T.MeshStandardMaterial({ color:0x302720,roughness:.87 }) : ink;
     for (let i = 0; i < 2; i++) {
-      const tie = group(body, -0.303, 1.29, -0.702);
+      const tie = group(body, baked ? -.37 : -.303, 1.29, -0.702);
       const strip = sculpt(
         tie,
         tieMaterial,
@@ -775,6 +775,7 @@ export function hero(scene, giri = false, bakedRiku = null) {
       // The voxel-fused Blender hands extend from the same animated arm
       // pivots. Keep their quantized mesh transforms unbatched.
       hand.add(baked.hands[s < 0 ? 0 : 1]);
+      hand.scale.set(1.05,1.14,1.04);
     } else {
     // Carry the glaze down the inside of each arm, leaving the fingers white.
     const armMesh = new T.SphereGeometry(1, 32, 22);
@@ -819,10 +820,10 @@ export function hero(scene, giri = false, bakedRiku = null) {
     if (!baked) batch(hand);
     hands.push(arm);
     const foot = group(root, s * (baked ? .409 : .452), 0.125, baked ? .273 : .298);
-    if (baked) foot.scale.setScalar(.74);
-    ball(foot, white, 0, -0.021, 0, 0.115, 0.101, 0.147);
+    if (baked) foot.scale.set(.76,.63,.82);
+    ball(foot, baked ? 0xeed6b9 : white, 0, -0.021, 0, 0.115, 0.101, 0.147);
     for (let j = -1; j <= 1; j++)
-      ball(foot, white, j * 0.053, -0.061, 0.105, 0.042, 0.036, 0.059);
+      ball(foot, baked ? 0xeed6b9 : white, j * 0.053, -0.061, 0.105, 0.042, 0.036, 0.059);
     batch(foot);
     feet.push(foot);
   }
