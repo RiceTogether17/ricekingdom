@@ -12,12 +12,12 @@ Run `npm run build` to create a self-contained `dist/index.html`. Open the built
 
 | Action | Keyboard | Touch |
 |---|---|---|
-| Move | WASD or arrow keys | Drag the left stick |
+| Move | WASD or arrow keys | Touch anywhere in the lower left and drag |
 | Jump | Space | Jump |
 | Sword attack | J or X | Slash |
 | Pause or resume | Escape | Pause or Keep going |
 
-Move close to Giri to see his tip button. Slash within reach of a dinosaur to turn towards it automatically. Jump over the red ring just before the stomp or run out of it. The counter shows progress towards 5 until the gate opens. Then it shows all 8 grains as a bonus goal. The game pauses when the window loses focus.
+On a phone or tablet, the move pad comes to your thumb wherever it lands in the lower left, so young players do not need to find it first. Move close to Giri to see his tip button. Slash within reach of a dinosaur to turn towards it automatically. Jump over the red ring just before the stomp or run out of it. The counter shows progress towards 5 until the gate opens. Then it shows all 8 grains as a bonus goal. The game pauses when the window loses focus.
 
 ## Graphics
 
@@ -30,6 +30,12 @@ Auto starts from device capabilities and adjusts resolution and quality with sus
 - `models.js` creates the characters and shared geometry.
 - `village.js` builds the village, bridge, shrine and scenery.
 - `quest.js` contains the game rules and can run independently of the renderer.
+- `camera.js` frames the follow camera. It rises for the little dino so the dino and its red ring stay in view over Riku's head, and it frames Riku and the bell for the ending.
+- `controls.js` handles the touch move pad and the Jump and Slash buttons.
+- `bell.js` builds the temple bell, its frame and striker, and times the ending: the bell drops into its frame when the guardian falls, and the striker rings it once Riku reaches it.
+- `festival.js` hangs the lantern ropes and hides each rope once the camera is nearly under it.
+
+`npm test` runs the quest, camera, touch control, bell and model tests in Node without a browser.
 
 This first playable chapter has a smooth follow camera with a wider view at the big dino, one short route, two encounters and a replay screen. Progress lasts for one attempt. The scenery, dinos and animation poses are procedural; Riku and Giri use reference-derived textured 3D meshes. There are no accounts, analytics or remote saves.
 

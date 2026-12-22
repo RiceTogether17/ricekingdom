@@ -129,8 +129,20 @@
         margin: auto;
       }
       #hud button,
-      #pad {
+      #zone {
         pointer-events: auto;
+      }
+      /* Touch anywhere in the lower left to move. The pad comes to the finger. */
+      #zone {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: 44%;
+        height: 68%;
+        touch-action: none;
+      }
+      #pad.held {
+        border-color: #ffe1ac;
       }
       #bar button {
         width: 42px;
@@ -586,6 +598,7 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
       <div id="enemy" hidden><div id="health"></div></div>
       <div id="tip" hidden></div>
       <button id="talk" hidden>Talk to Giri</button>
+      <div id="zone" aria-hidden="true"></div>
       <div id="pad" aria-label="Move"><div id="stick"></div></div>
       <div id="actions">
         <button id="jump"><b>↑</b>Jump</button
