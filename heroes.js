@@ -92,7 +92,7 @@ function riceBody(g, body, giri) {
   core.geometry.setAttribute("color", colour);
   return coat(body, core, sides, rows, giri);
 }
-function rikuFace(g, body, eyes) {
+function rikuFace(g, body, eyes, baked = false) {
   for (const s of [-1, 1]) {
     const eye = group(body, s * 0.255, 1.047, 0.551);
     eye.rotation.x = -0.18;
@@ -113,7 +113,7 @@ function rikuFace(g, body, eyes) {
     }
     // Speckled tea-green rim follows the upper edge, not an eyebrow.
     // The small irregular dots lie immediately against the eyelid.
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; !baked && i < 24; i++) {
       const f = ((i * .6180339) % 1), u = (f - 0.5) * .232;
       const v = .005 + .016 * Math.sin(f * pi) + .019 * Math.sin(i * 2.4);
       ball(eye, [0x748b43, 0xb0b57d, 0x8b9b5c][i % 3],
@@ -132,6 +132,11 @@ function rikuFace(g, body, eyes) {
     batch(eye);
     eyes.push(eye);
   }
+  if (baked) {
+    // A shallow, natural deadpan mouth, never a smile or rectangular bar.
+    ball(g, 0x21100e, 0, .883, .632, .086, .0155, .018);
+    ball(g, 0x6b3226, 0, .879, .648, .052, .004, .004);
+  } else {
   line(
     g,
     ink,
@@ -142,6 +147,7 @@ function rikuFace(g, body, eyes) {
     ],
     0.014,
   );
+  }
 }
 function headband(g) {
   const band = texture(1024, 144, (c) => {
@@ -257,7 +263,7 @@ function headband(g) {
     loop.rotation.z = side * 0.32;
   }
 }
-function banknote(g) {
+function banknote(g, baked = false) {
   const note = texture(420, 360, (c) => {
     const paper = c.createLinearGradient(0, 0, 360, 360);
     paper.addColorStop(0, "#9fa566");
@@ -354,7 +360,7 @@ function banknote(g) {
     );
   }
   paper.computeVertexNormals();
-  mesh(g, paper, note, 0, 0.444, 0);
+  mesh(g, paper, note, 0, baked ? .394 : .444, 0);
 }
 function steamer(g) {
   const bamboo = texture(1024, 160, (c) => {
@@ -637,9 +643,10 @@ function sword(g, drawn) {
   }
   return h;
 }
-function buildKatana(body, blade) {
+function buildKatana(body, blade, baked = false) {
   const scabbard = group(body, 0, 0.902, -0.587);
   scabbard.rotation.z = 0.706;
+  if (baked) { scabbard.position.y = .86; scabbard.scale.setScalar(.86); }
   tube(scabbard, ink, 0, -0.08, 0, 0.083, 1.91, 0.067, 24);
   for (const z of [-0.052, 0.052])
     line(
@@ -706,7 +713,7 @@ function buildKatana(body, blade) {
   }
   return grip;
 }
-export function hero(scene, giri = false) {
+export function hero(scene, giri = false, bakedRiku = null) {
   const root = group(scene),
     body = group(root),
     solid = group(body),
@@ -714,22 +721,29 @@ export function hero(scene, giri = false) {
     hands = [],
     eyes = [],
     tails = [];
-  const detail = riceBody(solid, body, giri);
+  const baked = !giri && bakedRiku;
+  const detail = baked ? () => {} : riceBody(solid, body, giri);
+  // The authored torso and cloth use the same animated body pivot as the
+  // procedural hands, eyes, feet, blade, knot tails and banknote.
+  if (baked) body.add(baked);
   const blade = group(root, 0, 0.705, 0);
   blade.visible = false;
   let grip;
   if (giri) giriFace(solid);
   else {
-    rikuFace(solid, body, eyes);
-    headband(solid);
-    banknote(solid);
-    grip = buildKatana(body, blade);
+    rikuFace(solid, body, eyes, !!baked);
+    if (!baked) headband(solid);
+    banknote(solid, !!baked);
+    grip = buildKatana(body, blade, !!baked);
+    const tieMaterial = baked ? new T.MeshStandardMaterial({ color:0x302720,roughness:.87 }) : ink;
     for (let i = 0; i < 2; i++) {
       const tie = group(body, -0.303, 1.29, -0.702);
       const strip = sculpt(
         tie,
-        ink,
-        [
+        tieMaterial,
+        baked ? [
+          [0,.042,.029],[.10,.082,.026],[.29,.104,.018],[.435,.098,.014],[.455,.012,.006]
+        ] : [
           [0, 0.065, 0.044],
           [0.12, 0.084, 0.034],
           [0.311, 0.07, 0.031],
@@ -755,8 +769,34 @@ export function hero(scene, giri = false) {
       batch(eye);
       eyes.push(eye);
     }
-    const arm = group(body, s * 0.723, 0.742, 0.238);
+    const arm = group(body, s * (baked ? .684 : .723), 0.742, baked ? .22 : .238);
     const hand = group(arm);
+    if (baked) {
+      // One compact rice hand, smoothly tapering into three shallow
+      // finger lobes; no detached thumb or round "mittens".
+      const part = sculpt(hand, armSkin, [
+        [-.305, .014, .012, .075, s*.045],
+        [-.282, .071, .064, .085, s*.060],
+        [-.220, .097, .091, .069, s*.069],
+        [-.113, .119, .110, .04, s*.045],
+        [.034, .103, .094, .009, s*.013],
+        [.098, .057, .055, 0, 0],
+        [.121, .015, .014, -.008, 0],
+      ], 36, 30, ([x,y,z],a)=>{
+        const fingers=.014*Math.cos(a*3)*Math.exp(-(((y+.255)/.06)**2));
+        return [x,y+fingers,z];
+      });
+      const p=part.geometry.attributes.position;
+      const colours=new T.BufferAttribute(new Float32Array(p.count*3),3);
+      for(let j=0;j<p.count;j++){
+        const x=p.getX(j)*s,y=p.getY(j),z=p.getZ(j);
+        const field=-x+.07*Math.sin(y*31+z*28)-.11*Math.sin(y*9);
+        const stain=T.MathUtils.smoothstep(field,.025,.11)*(1-T.MathUtils.smoothstep(-y,.14,.28));
+        const c=new T.Color(0xfff4df).lerp(new T.Color(0x9d4c1d),stain);
+        colours.setXYZ(j,c.r,c.g,c.b);
+      }
+      part.geometry.setAttribute("color",colours);
+    } else {
     // Carry the glaze down the inside of each arm, leaving the fingers white.
     const armMesh = new T.SphereGeometry(1, 32, 22);
     const pos = armMesh.attributes.position;
@@ -796,16 +836,18 @@ export function hero(scene, giri = false) {
         0.088,
         0.068,
       );
+    }
     batch(hand);
     hands.push(arm);
-    const foot = group(root, s * 0.452, 0.125, 0.298);
+    const foot = group(root, s * (baked ? .409 : .452), 0.125, baked ? .273 : .298);
+    if (baked) foot.scale.setScalar(.74);
     ball(foot, white, 0, -0.021, 0, 0.115, 0.101, 0.147);
     for (let j = -1; j <= 1; j++)
       ball(foot, white, j * 0.053, -0.061, 0.105, 0.042, 0.036, 0.059);
     batch(foot);
     feet.push(foot);
   }
-  return { root, body, feet, hands, blade, eyes, tails, grip, detail };
+  return { root, body, feet, hands, blade, eyes, tails, grip, detail, baked: !!baked };
 }
 export function poseHero(actor, q, t, dt) {
   actor.detail(quality.tier);
@@ -822,7 +864,7 @@ export function poseHero(actor, q, t, dt) {
     const s = i ? 1 : -1,
       step = s * stride;
     const foot = actor.feet[i];
-    foot.position.z = 0.298 + step * 0.193 + s * 0.136 * airborne;
+    foot.position.z = (actor.baked ? .273 : .298) + step * 0.193 + s * 0.136 * airborne;
     foot.position.y = 0.125 + Math.max(0, -step) * 0.125 + 0.042 * airborne;
     foot.rotation.x = -step * 0.52 + s * airborne * 0.45;
     const arm = actor.hands[i];
@@ -850,7 +892,7 @@ export function poseHero(actor, q, t, dt) {
   const press =
     pick(0.08, 0.12, 0.15) * land * Math.cos((1 - land) * 5) - 0.048 * airborne;
   actor.body.scale.set(
-    (actor.grip ? 0.98 : 1) * (1 + press * 0.5),
+    (actor.baked ? 0.92 : actor.grip ? 0.98 : 1) * (1 + press * 0.5),
     1 - press,
     1 + press * 0.5,
   );

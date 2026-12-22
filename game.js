@@ -3,6 +3,7 @@ import {quality,levels,pick,detect,select,adapt,textures} from "./quality.js";
 import { gallery } from "./gallery.js";
 import { dino, poseDino } from "./dinosaurs.js";
 import { hero, poseHero } from "./heroes.js";
+import { loadRikuSculpt } from "./rikuSculpt.js";
 import { lighting, glowMap } from "./atmosphere.js";
 import * as T from "three";
 import { group, tube, mesh, ball, box, pi, gold, dark, batch } from "./models.js";
@@ -27,7 +28,8 @@ const illuminate = lighting(scene, renderer);
 await progress(32);
 const { petals, arch } = village(scene);
 await progress(62);
-const riku = hero(scene),
+const bakedRiku = await loadRikuSculpt();
+const riku = hero(scene, false, bakedRiku),
   giri = hero(scene, true),
   foes = [dino(scene, false), dino(scene, true)];
 giri.root.position.set(2, 0, 6.4);
@@ -565,7 +567,7 @@ function draw(dt) {
   present(scene,cam,time,ending?cam.position.distanceTo(riku.root.position):0);
 }
 renderer.info.autoReset=false
-const stats=window.riceStats={calls:0,quality:"",triangles:0}
+const stats=window.riceStats={calls:0,quality:"",triangles:0,rikuSculpt:!!bakedRiku}
 let raf=0
 function frame(now) {
  if(document.hidden)return

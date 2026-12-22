@@ -4,6 +4,7 @@ import http from "node:http";
 const result = await build({
   entryPoints: ["game.js"],
   bundle: true,
+  loader: { ".glb": "binary" },
   minify: true,
   write: false,
   legalComments: "inline",
