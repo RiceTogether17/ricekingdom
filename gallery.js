@@ -90,7 +90,9 @@ export function gallery(actors, scene, present) {
     root.visible = true;
     root.position.set(0, 0, 0);
     root.rotation.set(0, 0, 0);
-    turntable.scale.setScalar([1, 0.956, 1.16, 0.495][index]);
+    // Display both reference-derived rice balls at the same studio height,
+    // independent of Giri’s smaller in-world presentation scale.
+    turntable.scale.setScalar(index<2&&actors[index].integrated ? 1/root.scale.x : [1,0.956,1.16,0.495][index]);
     yaw = -0.29;
     tilt = 0.025;
   }
@@ -131,6 +133,7 @@ export function gallery(actors, scene, present) {
       if (index < 2) {
         poseHero(actor, index ? null : { walk: 0, y: 0, swing: 0 }, t, dt);
         actor.blade.visible = false;
+        if (actor.integrated) actor.gripBone.scale.setScalar(1);
       } else {
         poseDino(
           actor,

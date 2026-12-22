@@ -31,7 +31,7 @@ Auto starts from device capabilities and adjusts resolution and quality with sus
 - `village.js` builds the village, bridge, shrine and scenery.
 - `quest.js` contains the game rules and can run independently of the renderer.
 
-This first playable chapter has a smooth follow camera with a wider view at the big dino, one short route, two encounters and a replay screen. Progress lasts for one attempt. Models and animations are procedural. There are no accounts, analytics or remote saves.
+This first playable chapter has a smooth follow camera with a wider view at the big dino, one short route, two encounters and a replay screen. Progress lasts for one attempt. The scenery, dinos and animation poses are procedural; Riku and Giri use reference-derived textured 3D meshes. There are no accounts, analytics or remote saves.
 
 ## Characters
 
@@ -39,34 +39,47 @@ Choose **Characters** on the title screen. Drag horizontally to rotate each char
 
 The gallery reuses the four gameplay models. `sculpture.js` builds curved surfaces from cross sections. `heroes.js` and `dinosaurs.js` define their materials, joints and poses. `gallery.js` handles the turntable and studio lighting. Keep independently moving joints outside static batches.
 
-### Rebuild the authored Riku asset (optional art workflow)
+### Reference-derived Riku and Giri
 
-Riku's embedded GLB contains over 1,000 individually modelled rice kernels
-on the high-detail body, a separate mobile shell, woven headband and knot,
-curved note, and voxel-fused hands. The two small accessory texture files
-are cropped from the approved original character sheet (only the paper and
-headband print, not the character silhouette). The source is in
-`tools/bake_riku.py` and `tools/export_riku.py`. The game loads the binary
-offline through the bundled Three.js GLTFLoader and MeshoptDecoder; Giri
-still uses the procedural rig. No toolchain is required to play or build.
+Both embedded GLBs come from the user's approved high-resolution 4K
+Meshy reconstructions, followed by local colour, roughness, clearcoat,
+cloth, glaze and facial-detail refinements. The 4K originals and finished
+masters are stored separately; they are not fetched or downsampled at
+runtime. This is a closer reconstruction of the concept sheets, not an
+identical source sculpt. No additional generation credits were spent in
+this integration.
 
-To regenerate the GLB from the same procedural sculpt in Blender 4.3, use a
-Python environment with NumPy, SciPy and Pillow, then run (from the repository root):
+- Riku: 90,000 / 35,000 / 15,998 triangles (High / Medium / Low).
+- Giri: 89,999 / 34,997 / 15,998 triangles. Each GLB shares a 2048px
+  colour+normal atlas and 1024px packed material+clearcoat maps across LODs.
+- The loader decodes meshopt geometry locally and creates localized
+  arm/foot skin weights on the original complete models. Movement,
+  jumps, attack effects, landing squash, Giri's gesture and victory pose
+  retain the existing controls and game rules. The rigid integrated facial
+  details are preserved rather than drawing the old procedural eyes again.
+- High uses the source clearcoat material, Low/Medium use a simpler
+  standard material retaining the normal and roughness maps; all tiers
+  use a subtle warm rim-light approximation for rice.
+- The gallery uses the same gameplay meshes. A missing or corrupt embedded
+  asset falls back to the original procedural actor, not an external URL.
+
+Asset authoring (optional; not needed for build/test): the provided local
+finish masters can be converted using the exact attribute-aware
+simplification and compression recipe in `tools/optimise-masters.mjs`.
+Requires Node 22, `@gltf-transform/core@4.5.1`,
+`@gltf-transform/functions@4.5.1`, `@gltf-transform/extensions@4.5.1`,
+`meshoptimizer@1.3.0`, and `sharp` in a separate local package directory.
+Execute once for each character, with `OPT_DEPS` pointing at that package's
+package.json and the saved final GLB, e.g.:
 
 ```sh
-python tools/bake_riku.py
-RIKU_ASSET=/tmp/riku-sculpt-raw.glb blender -b --factory-startup --python tools/export_riku.py
-npm install --prefix /tmp/riku-opt @gltf-transform/core@4.5.1 @gltf-transform/functions@4.5.1 @gltf-transform/extensions@4.5.1 meshoptimizer@1.3.0
-RIKU_MESHOPT_MODULES=/tmp/riku-opt/node_modules node tools/compress_riku.mjs /tmp/riku-sculpt-raw.glb assets/riku-sculpt.glb
+OPT_DEPS=/tmp/rk-opt/package.json node --max-old-space-size=6144 \
+  tools/optimise-masters.mjs Riku /path/to/Riku-Final-Master.glb assets/riku-sculpt.glb
+OPT_DEPS=/tmp/rk-opt/package.json node --max-old-space-size=6144 \
+  tools/optimise-masters.mjs Giri /path/to/Giri-Final-Master.glb assets/giri-sculpt.glb
 npm test && npm run build
 ```
 
-The optional art toolchain is not part of the runtime. The GLB embeds all
-textures, including rice normal, colour and roughness atlases and the woven
-cloth atlas. Low and Medium use the smaller rice mesh; High uses the individually
-tessellated, rounded rice kernels with a clearcoat material and a warm
-subsurface-light approximation. Local contact occlusion is baked by ray
-casting against the real rice mesh during Blender export and validated
-after meshopt compression; the shader does not perform ray tracing. The
-folded knot and moving tails share the woven cloth material. The gallery
-uses original procedural studio softboxes and the same gameplay actors.
+Earlier procedural art scripts remain for provenance and the fallback
+workflow, but are not part of the current build or the new masters.
+The complete self-contained build remains below the 15 MB budget.

@@ -643,7 +643,9 @@ function sword(g, drawn) {
   }
   return h;
 }
-function buildKatana(body, blade, baked = false) {
+function buildKatana(body, blade, baked = false, integrated = false) {
+  let grip;
+  if (!integrated) {
   const scabbard = group(body, 0, 0.902, -0.587);
   scabbard.rotation.z = 0.706;
   if (baked) { scabbard.position.y = .86; scabbard.scale.setScalar(.86); }
@@ -661,12 +663,13 @@ function buildKatana(body, blade, baked = false) {
   tube(scabbard, bronze, 0, -0.995, 0, 0.085, 0.116, 0.079, 24);
   for (const y of [0.02, 0.098, 0.65, 0.83])
     tube(scabbard, bronze, 0, y, 0, 0.089, 0.032, 0.089, 24);
-  const grip = sword(scabbard, false);
+  grip = sword(scabbard, false);
   grip.position.y = 0.795;
   grip.scale.y = 0.84;
   batch(grip);
   body.attach(grip);
   batch(scabbard);
+  } else { grip = group(body); }
   const weapon = sword(blade, true);
   weapon.position.z = 0.879;
   weapon.rotation.x = -pi / 2;
@@ -721,6 +724,15 @@ export function hero(scene, giri = false, bakedRiku = null) {
     hands = [],
     eyes = [],
     tails = [];
+  if (bakedRiku?.integrated) {
+    body.add(bakedRiku.model);
+    const blade = group(root, 0, 0.705, 0);
+    blade.visible = false;
+    const grip = giri ? undefined : buildKatana(body, blade, false, true);
+    return {root, body, blade, grip, gripBone:bakedRiku.gripBone,
+      feet:bakedRiku.feet, hands:bakedRiku.hands, restFeet:bakedRiku.restFeet,
+      eyes:[], tails:[], detail:bakedRiku.detail, baked:true, integrated:true};
+  }
   const baked = !giri && bakedRiku;
   const detail = baked ? baked.detail : riceBody(solid, body, giri);
   // The authored torso and cloth use the same animated body pivot as the
@@ -844,6 +856,16 @@ export function poseHero(actor, q, t, dt) {
     const s = i ? 1 : -1,
       step = s * stride;
     const foot = actor.feet[i];
+    if (actor.integrated) {
+      const rest=actor.restFeet[i];
+      foot.position.z=rest.z+step*.095+s*.052*airborne;
+      foot.position.y=rest.y+Math.max(0,-step)*.072+.026*airborne;
+      foot.rotation.x=-step*.30+s*airborne*.24;
+      const arm=actor.hands[i];
+      arm.rotation.z=s*(.04+.34*airborne+(q===null&&i===0 ? .14+.08*Math.sin(t*3) : 0));
+      arm.rotation.x=step*.48-.84*strike;
+      continue;
+    }
     foot.position.z = (actor.baked ? .273 : .298) + step * 0.193 + s * 0.136 * airborne;
     foot.position.y = 0.125 + Math.max(0, -step) * 0.125 + 0.042 * airborne;
     foot.rotation.x = -step * 0.52 + s * airborne * 0.45;
@@ -872,7 +894,7 @@ export function poseHero(actor, q, t, dt) {
   const press =
     pick(0.08, 0.12, 0.15) * land * Math.cos((1 - land) * 5) - 0.048 * airborne;
   actor.body.scale.set(
-    (actor.baked ? 0.92 : actor.grip ? 0.98 : 1) * (1 + press * 0.5),
+    (actor.integrated ? 1 : actor.baked ? 0.92 : actor.grip ? 0.98 : 1) * (1 + press * 0.5),
     1 - press,
     1 + press * 0.5,
   );
