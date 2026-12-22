@@ -27,6 +27,16 @@ function silk() {
   return new T.MeshBasicMaterial({map:cloth.map,color:new T.Color(2.35,.58,.3)})
 }
 
+// Lantern ropes across the lane: [z, height at the ends, sag, half width, lights].
+export const ropes=[[5.6,5.2,1.15,5.6,10],[-3,6.15,1.5,6,12],[-13.6,6.6,1.3,6,12],[-26,7.8,1.2,7,14]]
+export const ropePoint=([z,h,sag,width],u)=>new T.Vector3(width*u,h-(1-u*u)*sag,z+.35*u)
+// A rope and its shades are hidden once the camera is nearly under them, so a
+// dark line never cuts across the screen. camera.test.js checks every rope.
+export const ropeShown=(z,cam)=>{
+  const d=cam.z-z
+  return d>=4&&!(cam.y>5&&d<9)
+}
+
 export function festival(scene){
   const lantern=new T.Group()
   const skin=silk(),bronze=0xbc6a21,ink=0x28151b
@@ -39,11 +49,12 @@ export function festival(scene){
   tube(lantern,bronze,0,-.46,0,.025,.14)
   tube(lantern,0xaf1007,0,-.615,0,.038,.22,.063,7)
   batch(lantern)
-  const lights=[],rope=group(scene)
-  for(const [z,h,sag,width,count] of [[5.6,5.2,1.15,5.6,10],[-3,6.15,1.5,6,12],[-13.6,6.6,1.3,6,12],[-26,7.8,1.2,7,14]]){
-    const point=u=>new T.Vector3(width*u,h-(1-u*u)*sag,z+.35*u)
+  const lights=[],rope=group(scene),lines=[]
+  for(const line of ropes){
+    const [z,h,sag,width,count]=line
+    const point=u=>ropePoint(line,u)
     const curve=new T.CatmullRomCurve3(Array.from({length:13},(_,i)=>point(i/6-1)))
-    mesh(rope,new T.TubeGeometry(curve,28,.027,5,false),ink,0,0,0)
+    lines.push({z,mesh:mesh(scene,new T.TubeGeometry(curve,28,.027,5,false),ink,0,0,0)})
     for(let j=0;j<count;j++){
       const u=(j+.5)*2/count-1
       // Keep the central arch and the moon clear of the hanging shades.
@@ -68,12 +79,11 @@ export function festival(scene){
   scene.add(...parts,glow)
   const pose=new T.Object3D()
   return (t,cam)=>{
+    for(const line of lines)line.mesh.visible=ropeShown(line.z,cam.position)
     let n=0
     for(const {anchor,size,z} of lights){
       const d=cam.position.z-z
-      if(d<4||d>pick(26,36,54)) continue
-      // Keep the combat corridor clear as the camera rises over the bridge.
-      if(cam.position.y>5 && d<9)continue
+      if(d>pick(26,36,54)||!ropeShown(z,cam.position)) continue
       pose.rotation.z=.085*Math.sin(t*1.6+anchor.x+z)
       pose.position.copy(anchor)
       pose.position.x+=.4*size*Math.sin(pose.rotation.z)

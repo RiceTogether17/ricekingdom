@@ -9,6 +9,9 @@ import * as T from "three";
 import { group, tube, mesh, ball, box, pi, gold, dark, batch } from "./models.js";
 import { village } from "./village.js";
 import { create, goal, grainCount, step, coins, open, clamp } from "./quest.js";
+import { followCamera } from "./camera.js";
+import { touchStick, pressButton } from "./controls.js";
+import { templeBell, ENDING } from "./bell.js";
 const el = (id) => document.getElementById(id);
 const canvas = el("view");
 const progress=async value=>{el('progress').value=value;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}
@@ -124,16 +127,12 @@ const grains=coins.map(([x,z])=>{
   g.add(light);
   return g;
 });
-const bell = group(scene, 0, 1.6, -26);
-tube(bell, gold, 0, 0.02, 0, 0.34, 0.76, 0.57);
-ball(bell, gold, 0, 0.37, 0, 0.347, 0.24, 0.347);
-tube(bell, 0xffdc33, 0, -0.37, 0, 0.592, 0.11);
-ball(bell, dark, 0, -0.51, 0, 0.168);
-for(const g of [...grainParts,bell]){
+const ringBell = templeBell(scene);
+for(const g of grainParts){
   g.traverse(o=>{
     if(!o.material?.emissive)return
     o.material=o.material.clone()
-    o.material.emissive.copy(o.material.color).multiplyScalar(g===bell?.48:.84)
+    o.material.emissive.copy(o.material.color).multiplyScalar(.84)
   })
 }
 const gate = group(scene, 0, 0, -16.72);
@@ -172,7 +171,8 @@ let seed = 0,
   previous = performance.now(),
   portrait;
 const keys = new Set(),
-  stick = { x: 0, z: 0 };
+  stick = { x: 0, z: 0, id: null };
+let releaseStick = null;
 let jump = false,
   slash = false;
 function emit(type, pos) {
@@ -218,6 +218,23 @@ function emit(type, pos) {
       };
     }
 }
+// A struck temple bell: a low hum with a few inharmonic partials that fade slowly.
+function toll(){
+  impact=1
+  if(!ac||muted)return
+  const at=ac.currentTime
+  for(const [ratio,gain,decay] of [[1,.16,3.2],[2,.09,2.4],[2.43,.06,1.9],[3.01,.045,1.5],[4.18,.03,1.1],[5.4,.02,.8]]){
+    const o=ac.createOscillator(),v=ac.createGain()
+    o.type="sine"
+    o.frequency.value=98*ratio
+    v.gain.setValueAtTime(.0001,at)
+    v.gain.exponentialRampToValueAtTime(gain,at+.008)
+    v.gain.exponentialRampToValueAtTime(.0001,at+decay)
+    o.connect(v).connect(ac.destination)
+    o.start(at)
+    o.stop(at+decay+.05)
+  }
+}
 let applied=-1
 function resize() {
  if(applied!==quality.tier){
@@ -249,9 +266,7 @@ addEventListener("resize", () => {
 function resetInput() {
   keys.clear();
   jump = slash = false;
-  stick.x = stick.z = 0;
-  stick.id = null;
-  el("stick").style.transform = "none";
+  releaseStick?.();
 }
 const cast = gallery([riku, giri, ...foes], scene, present);
 el("meet").onclick = () => {
@@ -336,39 +351,9 @@ el("talk").onclick = () => {
   el("copy").textContent =
     "Get close to a dino. Tap Slash. Jump over the red ring!";
 };
-el("jump").onpointerdown = () => (jump = true);
-el("jump").onclick = (e) => {
-  if (!e.detail) jump = true;
-};
-el("slash").onpointerdown = () => (slash = true);
-el("slash").onclick = (e) => {
-  if (!e.detail) slash = true;
-};
-const pad = el("pad");
-function drag(e) {
-  if (e.pointerId !== stick.id) return;
-  const r = pad.getBoundingClientRect(),
-    x = e.clientX - r.left - r.width / 2,
-    z = e.clientY - r.top - r.height / 2;
-  const n = Math.max(r.width * 0.31, Math.hypot(x, z));
-  stick.x = x / n;
-  stick.z = z / n;
-  el("stick").style.transform =
-    "translate(" + stick.x * 65 + "%," + stick.z * 65 + "%)";
-}
-pad.onpointerdown = (e) => {
-  pad.setPointerCapture(e.pointerId);
-  stick.id = e.pointerId;
-  drag(e);
-};
-pad.onpointermove = drag;
-pad.onlostpointercapture = (e) => {
-  if (stick.id === e.pointerId) {
-    stick.id = null;
-    stick.x = stick.z = 0;
-    el("stick").style.transform = "none";
-  }
-};
+pressButton(el("jump"), () => (jump = true));
+pressButton(el("slash"), () => (slash = true));
+releaseStick = touchStick({ zone: el("zone"), pad: el("pad"), knob: el("stick"), stick, frame: el("hud") });
 function update(dt) {
   const held = (a, b) => Number(keys.has(a) || keys.has(b));
   const input = {
@@ -406,42 +391,7 @@ function update(dt) {
 }
 let follow=null
 function chase(dt){
-  const boss=q.foes[1]
-  // Start easing out on the approach so the whole red ring stays in view.
-  const arena=boss.hp && open(q) ? T.MathUtils.smoothstep(-q.z,13.5,18) : 0
-  if(!follow) follow={x:q.x,z:q.z,vx:0,vz:0,wide:arena}
-  const f=follow, damp=T.MathUtils.damp
-  const speed=Math.max(.001,dt)*5.55
-  f.vx=damp(f.vx,clamp((q.x-f.x)/speed,-1,1),6,dt)
-  f.vz=damp(f.vz,clamp((q.z-f.z)/speed,-1,1),6,dt)
-  f.x=q.x; f.z=q.z
-  f.wide=damp(f.wide,arena,4,dt)
-  const welcome=portrait ? .37*T.MathUtils.smoothstep(q.z,3,7):0
-  const x=T.MathUtils.lerp(q.x,boss.x,.46*f.wide)+welcome
-  const z=T.MathUtils.lerp(q.z,boss.z,.33*f.wide)
-  const back=(portrait?8.35:5.76)+f.wide*(portrait?5.9:2.1)
-  // House eaves end at |x|=4.377. Keep the camera and near plane inside the lane.
-  const target=new T.Vector3(clamp(.84*x,-3.64,3.64),(portrait?4.45:3.16)+f.wide*3.3,z+back)
-  if(!f.aim){
-    cam.position.copy(target)
-    f.aim=new T.Vector3(x,.94,z-2.48)
-  }
-  cam.position.lerp(target,1-Math.exp(-dt*pick(10,8,7)))
-  const lead=pick(.55,.81,.94)*(1-f.wide)
-  target.set(x*.94+lead*f.vx,.94+.29*q.y-.07*f.wide,z-2.48+lead*f.vz+1.6*f.wide)
-  f.aim.lerp(target,1-Math.exp(-dt*12))
-  const shot=Math.sin(pi*reveal)*pick(.55,.8,1)
-  cam.position.x+=shot*.75
-  cam.position.y-=shot*.6
-  if(ending){
-    const dolly=T.MathUtils.smoothstep(ending,0,1.72)
-    cam.position.lerp(target.set(q.x+1.6,2.3,q.z+(portrait?6.8:4.5)),dolly)
-    f.aim.lerp(target.set(q.x,1.17,q.z-.44),dolly)
-  }
-  cam.lookAt(target.copy(f.aim).addScaledVector(new T.Vector3(0,.9,-2),shot))
-  const shake=impact*impact*pick(.035,.072,.108)
-  cam.position.x+=Math.sin(time*131)*shake
-  cam.position.y+=Math.cos(time*97)*shake
+  follow=followCamera(follow,cam,q,dt,{portrait,pick,reveal,ending,impact,time})
 }
 function draw(dt) {
   if (mode === "cast") {
@@ -484,8 +434,7 @@ function draw(dt) {
   if(q.won){
     riku.hands[1].rotation.z=(riku.integrated ? .72 : 2.48)+.16*Math.sin(time*6)
     riku.body.position.y+=.14*Math.abs(Math.sin(ending*5))
-    bell.rotation.z=.5*Math.sin(ending*12)*Math.exp(-ending)
-  }else bell.rotation.z=0
+  }
   riku.body.rotation.x =
     q.inv > 0.94 ? -0.23 * Math.sin((1.24 - q.inv) * 10) : 0;
   shade.position.set(q.x, 0.061, q.z);
@@ -506,8 +455,7 @@ function draw(dt) {
     part.count=found
     part.instanceMatrix.needsUpdate=true
   }
-  bell.visible = !q.foes[1].hp;
-  bell.position.y = 1.39 + Math.sin(time * 3) * 0.162;
+  ringBell(dt, time, !title && !q.foes[1].hp, ending, toll, cam);
   foes.forEach((f, i) => {
     const e = q.foes[i],
       r = rings[i],
@@ -589,7 +537,7 @@ function frame(now) {
       update(dt);
     }
     if(dt>0) draw(dt);
-    if(ending>=1.85&&mode==="ending")screen("won");
+    if(ending>=ENDING&&mode==="ending")screen("won");
   }
  stats.calls=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;stats.quality=levels[quality.tier]
  raf=requestAnimationFrame(frame)
@@ -607,4 +555,4 @@ document.addEventListener("visibilitychange",()=>{
 previous=performance.now()
 raf=requestAnimationFrame(frame)
 }
-launch().catch(error=>{console.error(error);el("loading").textContent="Could not load. Try a browser with WebGL 2."})
+launch().catch(error=>{console.error(error);if(!/WebGL 2 unavailable/.test(error.message))el("loading").textContent="Could not load. Try a browser with WebGL 2."})

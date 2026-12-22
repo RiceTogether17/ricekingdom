@@ -1,5 +1,5 @@
 export const levels=['Low','Medium','High']
-const coarse=matchMedia('(pointer:coarse)').matches
+const coarse=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches
 const initial=coarse?1:2
 export const quality={tier:initial,choice:'auto',scale:1}
 export const pick=(low,mid,high)=>[low,mid,high][quality.tier]
