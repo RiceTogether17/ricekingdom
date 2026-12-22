@@ -94,12 +94,13 @@ function riceBody(g, body, giri) {
 }
 function rikuFace(g, body, eyes) {
   for (const s of [-1, 1]) {
-    const eye = group(body, s * 0.222, 1.057, 0.561);
-    eye.rotation.y = s * 0.24;
+    const eye = group(body, s * 0.255, 1.047, 0.551);
+    eye.rotation.x = -0.18;
+    eye.rotation.y = s * 0.31;
     eye.rotation.z = s * 0.095;
     for (const [r, c, z] of [
-      [0.101, 0x63863b, 0],
-      [0.094, pupil, 0.018],
+      [0.112, 0x729337, 0],
+      [0.095, pupil, 0.013],
     ]) {
       mesh(
         eye,
@@ -114,10 +115,10 @@ function rikuFace(g, body, eyes) {
       ball(
         eye,
         0xc2c477,
-        0.098 * Math.cos((i * pi) / 8),
-        -0.085 * Math.sin((i * pi) / 8),
-        0.016,
-        0.004,
+        0.103 * Math.cos((i * pi) / 8),
+        -0.086 * Math.sin((i * pi) / 8),
+        0.023,
+        0.006,
       );
     line(
       eye,
@@ -136,11 +137,11 @@ function rikuFace(g, body, eyes) {
     g,
     ink,
     [
-      [-0.085, 0.883, 0.623],
+      [-0.094, 0.883, 0.623],
       [0, 0.884, 0.631],
-      [0.085, 0.883, 0.623],
+      [0.094, 0.883, 0.623],
     ],
-    0.014,
+    0.011,
   );
 }
 function headband(g) {
@@ -148,14 +149,18 @@ function headband(g) {
     c.fillStyle = "#19151a";
     c.fillRect(0, 0, 1024, 144);
     c.translate(512, 0);
-    c.scale(0.54, 1);
+    c.scale(0.62, 1);
     c.translate(-512, 0);
-    c.fillStyle = "#eb3e2d";
+    const disk = c.createLinearGradient(0, 28, 0, 116);
+    disk.addColorStop(0, "#981617");
+    disk.addColorStop(0.55, "#f43223");
+    disk.addColorStop(1, "#b11918");
+    c.fillStyle = disk;
     c.beginPath();
     c.arc(512, 72, 41, 0, 2 * pi);
     c.fill();
     c.strokeStyle = "#fff4d9";
-    c.lineWidth = 7;
+    c.lineWidth = 6;
     c.lineCap = "round";
     for (const path of [
       "M393 74L435 29L476 72 M414 68H454 M412 112V84H458V112H412",
@@ -167,7 +172,7 @@ function headband(g) {
       c.restore();
     }
   });
-  finish(band, 0.084);
+  band.roughness = 0.9;
   const weave = texture(512, 128, (c) => {
     c.fillStyle = "#555";
     c.fillRect(0, 0, 512, 128);
@@ -180,7 +185,7 @@ function headband(g) {
   });
   weave.map.colorSpace = T.NoColorSpace;
   band.normalMap = relief(weave.map, 0.82);
-  band.roughness = 1;
+  band.normalScale.setScalar(0.48);
   band.roughnessMap = null;
   band.normalMap.repeat.set(4, 1);
   const wrap = sculpt(
@@ -195,13 +200,19 @@ function headband(g) {
       [1.454, 0.59, 0.474],
       [1.458, 0.57, 0.452],
     ],
-    80,
-    16,
+    96,
+    32,
     ([x, y, z], a, t) => {
       const fold =
         1 +
-        0.019 * Math.sin(t * 13 + 3 * Math.sin(a * 2)) * Math.abs(Math.sin(a));
-      return [x * fold, y + 0.013 * Math.sin(a * 3 + t * 0.45), z * fold];
+        0.024 *
+          Math.sin(t * 17 + 3 * Math.sin(a * 2)) *
+          (0.24 + Math.abs(Math.sin(a)));
+      return [
+        x * fold,
+        y + 0.019 * Math.sin(a * 3 + t * 0.45) + 0.018 * Math.cos(a * 2),
+        z * fold,
+      ];
     },
   );
   const attr = wrap.geometry.attributes;
@@ -213,18 +224,24 @@ function headband(g) {
   ]) {
     const path = Array.from({ length: 65 }, (_, i) => {
       const a = (i * pi) / 32 - pi;
-      return [Math.sin(a) * w, y + 0.013 * Math.sin(a * 3), Math.cos(a) * d];
+      return [
+        Math.sin(a) * w,
+        y +
+          0.019 * Math.sin(a * 3 + (y - 1.178) * 1.6) +
+          0.018 * Math.cos(a * 2),
+        Math.cos(a) * d,
+      ];
     });
-    line(g, 0x1c1619, path, 0.009);
+    line(g, 0x24191a, path, 0.014);
   }
-  ball(g, ink, -0.14, 1.29, -0.538, 0.123, 0.153, 0.107);
+  ball(g, ink, -0.303, 1.29, -0.698, 0.123, 0.153, 0.107);
   for (const side of [-1, 1]) {
     const loop = ball(
       g,
       ink,
-      -0.14 + side * 0.196,
+      -0.303 + side * 0.196,
       1.296,
-      -0.534,
+      -0.661,
       0.176,
       0.11,
       0.075,
@@ -234,7 +251,11 @@ function headband(g) {
 }
 function banknote(g) {
   const note = texture(420, 360, (c) => {
-    c.fillStyle = "#d9d7a3";
+    const paper = c.createLinearGradient(0, 0, 360, 360);
+    paper.addColorStop(0, "#9fa566");
+    paper.addColorStop(0.52, "#d3c992");
+    paper.addColorStop(1, "#80844b");
+    c.fillStyle = paper;
     c.fillRect(0, 0, 420, 360);
     for (let i = 0; i < 8200; i++) {
       c.fillStyle = i % 2 ? "#fff7c730" : "#47381312";
@@ -243,7 +264,18 @@ function banknote(g) {
     c.lineWidth = 6;
     c.strokeStyle = "#344226";
     c.strokeRect(5, 5, 410, 350);
-    c.fillStyle = "#78944f";
+    c.save();
+    c.lineWidth = 1.5;
+    c.strokeRect(14, 14, 392, 332);
+    c.strokeStyle = "#50633155";
+    for (let y = 18; y < 350; y += 4) {
+      c.beginPath();
+      for (let x = 14; x <= 406; x += 2)
+        c.lineTo(x, y + 3 * Math.sin(x * 0.15 + y * 0.08));
+      c.stroke();
+    }
+    c.restore();
+    c.fillStyle = "#667744";
     c.beginPath();
     c.moveTo(7, 7);
     c.lineTo(97, 7);
@@ -269,6 +301,22 @@ function banknote(g) {
       c.fill();
       c.stroke();
     }
+    c.save();
+    c.lineWidth = 2;
+    for (let i = 0; i < 28; i++) {
+      c.beginPath();
+      c.ellipse(210, 361, 123, 63, (i * pi) / 28, 0, pi * 2);
+      c.strokeStyle = "#31441b88";
+      c.stroke();
+    }
+    c.fillStyle = "#a59e66";
+    c.fill(
+      new Path2D(
+        "M136 360Q130 334 159 337Q151 307 182 314Q200 287 217 315Q258 300 262 330Q295 327 283 360Z",
+      ),
+    );
+    c.strokeRect(348, 251, 40, 91);
+    c.restore();
     c.rotate(-pi / 2);
     c.fillStyle = "#334327";
     c.font = "bold 82px serif";
@@ -278,22 +326,27 @@ function banknote(g) {
     c.fillText("JP1081932", -206, 52);
   });
   finish(note, 0.06);
-  const paper = new T.PlaneGeometry(0.703, 0.636, 24, 24);
+  const paper = new T.PlaneGeometry(0.743, 0.64, 36, 28);
   const pos = paper.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
       y = pos.getY(i);
+    pos.setXY(
+      i,
+      x * (1 + 0.022 * Math.sin(y * 12)),
+      y + 0.012 * Math.cos(16 * x + 2 * y),
+    );
     pos.setZ(
       i,
-      0.683 +
+      0.693 +
         0.006 * Math.sin(x * 17 + y * 4) -
-        0.39 * x * x -
+        0.49 * x * x -
         0.375 * y * y -
-        0.066 * Math.pow(Math.max(0, -y) / 0.32, 5),
+        0.104 * Math.pow(Math.max(0, -y) / 0.32, 5),
     );
   }
   paper.computeVertexNormals();
-  mesh(g, paper, note, 0, 0.475, 0);
+  mesh(g, paper, note, 0, 0.444, 0);
 }
 function steamer(g) {
   const bamboo = texture(1024, 160, (c) => {
@@ -309,11 +362,18 @@ function steamer(g) {
     c.fillStyle = gr;
     c.fillRect(0, 0, 1024, 160);
     for (let i = 0; i < 700; i++) {
-      c.fillStyle = i % 2 ? "#75380c24" : "#ffe29442";
+      c.fillStyle = i % 2 ? "#75380c60" : "#ffe29488";
       c.fillRect(rand() * 1024, rand() * 160, rand() * 103, rand() * 2);
     }
+    c.fillStyle = "#6f371a99";
+    c.fillRect(411, 27, 2, 111);
+    for (const y of [39, 123]) {
+      c.fillRect(405, y, 4, 6);
+      c.fillRect(415, y, 4, 6);
+    }
   });
-  finish(bamboo);
+  bamboo.roughness = 0.6;
+  bamboo.normalMap = relief(bamboo.map, 0.65);
   sculpt(
     g,
     bamboo,
@@ -332,36 +392,47 @@ function steamer(g) {
   // The two directions have opposite phases at every crossing.
   const darkBamboo = 0x955323;
   tube(g, darkBamboo, 0, 1.711, 0, 0.805, 0.04, 0.805, 48).scale.z = 0.81;
+  const cane = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.51,
+  });
   const step = 0.118;
   for (let i = -6; i <= 6; i++) {
     for (let axis = 0; axis < 2; axis++) {
       const strip = new T.PlaneGeometry(1, 1, 4, 54);
       const p = strip.attributes.position;
+      const shades = new T.BufferAttribute(new Float32Array(p.count * 3), 3);
       for (let k = 0; k < p.count; k++) {
         const u = p.getX(k) * 2,
           v = p.getY(k) * 2;
         const f = step * (i + u * 0.475),
           t = v * Math.sqrt(0.816 ** 2 - f * f);
-        const weave = 0.019 * Math.cos((t * pi) / step + (axis + i) * pi);
+        const weave = 0.026 * Math.cos((t * pi) / step + (axis + i) * pi);
         const y =
           1.735 +
-          0.207 * (1 - (t * t + f * f) / 0.666) +
+          0.256 * (1 - (t * t + f * f) / 0.666) +
           weave +
           0.016 * (1 - u * u);
+        // Shade the underside as each strip passes beneath its neighbour.
+        const tint = new T.Color(axis ? 0xe3a259 : 0xffcc8d).multiplyScalar(
+          (0.62 + weave * 15) * (1 - 0.32 * u * u),
+        );
+        shades.setXYZ(k, tint.r, tint.g, tint.b);
         p.setXYZ(k, axis ? f : t, y, (axis ? -t : f) * 0.808);
       }
       strip.computeVertexNormals();
-      mesh(g, strip, axis ? 0xe1a563 : 0xfac58a, 0, 0, 0);
+      strip.setAttribute("color", shades);
+      mesh(g, strip, cane, 0, 0, 0);
     }
   }
   rim(g, 0xedb673, 1.737, 0.816, 0.661, 0.019);
-  ball(g, 0xda9f59, 0, 1.954, 0, 0.116, 0.057, 0.101);
+  ball(g, 0xda9f59, 0, 2.003, 0, 0.116, 0.057, 0.101);
   const dough = new T.MeshStandardMaterial({
     color: 0xffba58,
     roughness: 0.43,
   });
   for (const s of [-1, 1]) {
-    const ear = group(g, s * 0.768, 1.26, 0.152);
+    const ear = group(g, s * 0.759, 1.223, 0.285);
     ear.rotation.z = s * 0.16;
 
     const pleat = new T.SphereGeometry(1, 40, 24);
@@ -374,7 +445,7 @@ function steamer(g) {
       p.setXYZ(
         k,
         x * 0.198,
-        y * 0.122 + 0.137 * x * x,
+        y * 0.122 + 0.155 * x * x,
         z * (0.13 - 0.032 * y) + fold,
       );
     }
@@ -398,15 +469,15 @@ function steamer(g) {
       g,
       cord,
       [
-        [s * 0.746, 1.46, 0.31],
-        [s * 0.78, 1.26, 0.298],
-        [s * 0.786, 1.13, 0.17],
-        [s * 0.776, 1.23, 0.011],
-        [s * 0.76, 1.46, -0.015],
+        [s * 0.746, 1.445, 0.394],
+        [s * 0.76, 1.223, 0.443],
+        [s * 0.763, 1.086, 0.298],
+        [s * 0.776, 1.23, 0.141],
+        [s * 0.76, 1.46, 0.116],
       ],
       0.016,
     );
-    ball(g, cord, s * 0.783, 1.156, 0.255, 0.028);
+    ball(g, cord, s * 0.76, 1.119, 0.391, 0.028);
   }
 }
 function giriFace(g) {
@@ -424,11 +495,11 @@ function giriFace(g) {
     const brow = box(
       g,
       nori,
-      0.247 * s,
-      1.141,
+      0.285 * s,
+      1.174,
       0.55,
-      0.299,
-      0.126,
+      0.339,
+      0.136,
       0.074,
       0.022,
     );
@@ -436,45 +507,49 @@ function giriFace(g) {
   }
   mesh(
     g,
-    new T.SphereGeometry(0.097, 20, 12, 0, 2 * pi, pi / 2, pi / 2),
+    new T.SphereGeometry(0.116, 28, 12, 0, 2 * pi, pi / 2, pi / 2),
     ink,
     0,
-    0.936,
-    0.629,
+    0.941,
+    0.623,
   ).scale.set(1, 0.96, 0.372);
-  ball(g, 0xff7563, 0, 0.872, 0.655, 0.059, 0.028, 0.019);
-  box(g, 0xd7790e, 0, 0.464, 0.56, 0.743, 0.647, 0.128, 0.062);
-  const egg = finish(
-    new T.MeshStandardMaterial({ color: 0xffbd1b, roughness: 0.42 }),
-  );
+  ball(g, 0xff7563, 0, 0.884, 0.656, 0.081, 0.045, 0.017);
+  // Four rows of a single curved omelette. Taper the end
+  // rows to round the silhouette without leaving an exposed backing.
+  const egg = texture(192, 192, (c) => {
+    c.fillStyle = "#ffba0d";
+    c.fillRect(0, 0, 192, 192);
+    for (let n = 0; n < 1300; n++) {
+      c.fillStyle = n % 2 ? "#fff38366" : "#bc67132b";
+      c.fillRect((n * 97.1) % 192, (n * n * 13.2) % 192, 2, 1.7);
+    }
+  });
+  egg.normalMap = relief(egg.map, 0.9);
+  egg.roughness = 0.42;
   for (let i = -1; i <= 1; i++)
-    for (let j = -1; j <= 1; j++) {
+    for (let j = -1.5; j <= 1.5; j++) {
       const tile = box(
         g,
         egg,
-        0.248 * i,
-        0.464 + 0.215 * j,
-        0.66 - 0.023 * i * i - 0.012 * j * j,
-        0.248,
-        0.215,
-        0.121,
-        0.045,
+        0.259 * i,
+        0.421 + 0.172 * j,
+        0.632 - 0.033 * i * i - 0.019 * j * j,
+        0.263,
+        0.179,
+        0.167,
+        0.027,
       );
-      // Round the outside corners of the omelette as a single block.
       const pos = tile.geometry.attributes.position;
       for (let k = 0; k < pos.count; k++) {
-        const dx = pos.getX(k),
-          dy = pos.getY(k);
-        if (i * dx > 0 && j * dy > 0) {
-          const inset =
-            0.028 *
-            Math.pow(Math.min(1, (((i * dx) / 0.12) * j * dy) / 0.105), 2);
-          pos.setXY(k, dx - i * inset, dy - j * inset);
-        }
+        const x = pos.getX(k),
+          y = pos.getY(k);
+        const u = (x + i * 0.259) / 0.39,
+          v = (y + j * 0.172) / 0.35;
+        pos.setXY(k, x - 0.062 * u * v ** 4, y - 0.039 * v * u ** 6);
       }
       tile.geometry.computeVertexNormals();
-      tile.rotation.y = 0.12 * i;
-      tile.rotation.x = -0.07 * j;
+      tile.rotation.y = 0.158 * i;
+      tile.rotation.x = -0.106 * j;
     }
   steamer(g);
 }
@@ -483,6 +558,18 @@ function sword(g, drawn) {
   tube(h, bronze, 0, 0, 0, 0.147, 0.047, 0.147, 32);
   rim(h, ink, 0.014, 0.127, 0.127, 0.009);
   tube(h, ink, 0, 0.272, 0, 0.064, 0.536);
+  for (let i = 0; i < 4; i++)
+    for (const side of [-1, 1])
+      box(
+        h,
+        bronze,
+        0,
+        0.134 + i * 0.093,
+        side * 0.063,
+        0.039,
+        0.039,
+        0.008,
+      ).rotation.z = pi / 4;
   for (let i = 0; i < 5; i++)
     for (let side of [-1, 1]) {
       const band = group(h, 0, 0.078 + i * 0.093, 0);
@@ -527,8 +614,8 @@ function sword(g, drawn) {
   return h;
 }
 function buildKatana(body, blade) {
-  const scabbard = group(body, 0, 0.942, -0.606);
-  scabbard.rotation.z = 0.721;
+  const scabbard = group(body, 0, 0.902, -0.587);
+  scabbard.rotation.z = 0.706;
   tube(scabbard, ink, 0, -0.08, 0, 0.083, 1.91, 0.067, 24);
   for (const z of [-0.052, 0.052])
     line(
@@ -545,6 +632,7 @@ function buildKatana(body, blade) {
     tube(scabbard, bronze, 0, y, 0, 0.089, 0.032, 0.089, 24);
   const grip = sword(scabbard, false);
   grip.position.y = 0.795;
+  grip.scale.y = 0.84;
   batch(grip);
   body.attach(grip);
   batch(scabbard);
@@ -613,7 +701,7 @@ export function hero(scene, giri = false) {
     banknote(solid);
     grip = buildKatana(body, blade);
     for (let i = 0; i < 2; i++) {
-      const tie = group(body, -0.14, 1.29, -0.6);
+      const tie = group(body, -0.303, 1.29, -0.702);
       const strip = sculpt(
         tie,
         ink,
@@ -633,15 +721,45 @@ export function hero(scene, giri = false) {
     }
   }
   batch(solid);
+  const armSkin = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.38,
+  });
   for (const s of [-1, 1]) {
     if (giri) {
-      const eye = glassEye(body, s * 0.24, 1.034, 0.563, 0.089, 0x56382a);
+      const eye = glassEye(body, s * 0.277, 1.054, 0.558, 0.098, 0x241514);
       batch(eye);
       eyes.push(eye);
     }
-    const arm = group(body, s * 0.698, 0.788, 0.161);
+    const arm = group(body, s * 0.723, 0.742, 0.238);
     const hand = group(arm);
-    ball(hand, white, s * 0.055, -0.108, 0.038, 0.12, 0.226, 0.149);
+    // Carry the glaze down the inside of each arm, leaving the fingers white.
+    const armMesh = new T.SphereGeometry(1, 32, 22);
+    const pos = armMesh.attributes.position;
+    const tint = new T.BufferAttribute(new Float32Array(pos.count * 3), 3);
+    for (let j = 0; j < pos.count; j++) {
+      const x = s * pos.getX(j),
+        y = pos.getY(j),
+        z = pos.getZ(j);
+      const drip =
+        -x +
+        0.41 * y +
+        0.19 * Math.sin(12 * y + 4 * z + s) +
+        0.09 * Math.cos(17 * x + 8 * y);
+      const glaze = giri ? 0 : T.MathUtils.smoothstep(drip, 0.07, 0.36);
+      const c = new T.Color(0xfff5e7).lerp(new T.Color(0xa64c0e), glaze);
+      tint.setXYZ(j, c.r, c.g, c.b);
+      const bump = 1 + 0.025 * Math.sin(14 * y + 4 * x) * Math.cos(z * 9);
+      pos.setXYZ(
+        j,
+        s * (0.054 - 0.052 * y + x * 0.119 * bump),
+        -0.108 + y * 0.216,
+        0.038 + 0.148 * z * bump,
+      );
+    }
+    armMesh.setAttribute("color", tint);
+    armMesh.computeVertexNormals();
+    mesh(hand, armMesh, armSkin, 0, 0, 0);
     ball(hand, white, s * 0.011, -0.21, 0.149, 0.069, 0.1, 0.081);
     for (let i = 0; i < 3; i++)
       ball(
@@ -654,28 +772,12 @@ export function hero(scene, giri = false) {
         0.088,
         0.068,
       );
-    if (!giri) {
-      for (let j = 0; j < 6; j++) {
-        const a = j * 2.4;
-        const spot = ball(
-          hand,
-          0x773919,
-          s * (0.063 + 0.045 * Math.sin(a)),
-          -0.09 + 0.057 * Math.cos(a),
-          0.15,
-          0.036,
-          0.064,
-          0.039,
-        );
-        spot.rotation.z = a;
-      }
-    }
     batch(hand);
     hands.push(arm);
-    const foot = group(root, s * 0.425, 0.125, 0.095);
-    ball(foot, white, 0, 0, 0, 0.166, 0.111, 0.188);
+    const foot = group(root, s * 0.452, 0.125, 0.095);
+    ball(foot, white, 0, 0, 0, 0.109, 0.125, 0.143);
     for (let j = -1; j <= 1; j++)
-      ball(foot, white, j * 0.069, -0.017, 0.128, 0.058, 0.074, 0.082);
+      ball(foot, white, j * 0.053, -0.068, 0.106, 0.041, 0.05, 0.061);
     batch(foot);
     feet.push(foot);
   }
@@ -710,7 +812,7 @@ export function poseHero(actor, q, t, dt) {
   actor.eyes.forEach(
     (e) =>
       (e.scale.y =
-        (actor.grip ? 1 : 0.089) *
+        (actor.grip ? 1 : 0.098) *
         (1 -
           0.94 *
             Math.pow(
@@ -723,7 +825,11 @@ export function poseHero(actor, q, t, dt) {
   const land = actor.landing ?? 0;
   const press =
     pick(0.08, 0.12, 0.15) * land * Math.cos((1 - land) * 5) - 0.048 * airborne;
-  actor.body.scale.set(1 + press * 0.5, 1 - press, 1 + press * 0.5);
+  actor.body.scale.set(
+    (actor.grip ? 0.91 : 0.95) * (1 + press * 0.5),
+    1 - press,
+    1 + press * 0.5,
+  );
   actor.landing = Math.max(0, land - dt * 4);
   actor.tails.forEach((tie, i) => {
     tie.rotation.y =
