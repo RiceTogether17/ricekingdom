@@ -13,24 +13,24 @@ export function gallery(actors, scene, present) {
   const el = (id) => document.getElementById(id);
   const panel = el("gallery");
   const names = ["Riku", "Giri", "Little Dino", "Big Dino"];
-  const sun = new T.DirectionalLight(0xffe0bc, 2.2);
+  const sun = new T.DirectionalLight(0xffebd5, 1.97);
   sun.position.set(-3, 4, 4);
-  const rim = new T.DirectionalLight(0x94dfff, 4.5);
+  const rim = new T.DirectionalLight(0xb4deff, 3.6);
   rim.position.set(2, 3, -3);
-  stage.add(sun, rim, new T.HemisphereLight(0xc0ddff, 0xffc59e, 1.12));
+  stage.add(sun, rim, new T.HemisphereLight(0xe6f2ff, 0xffc8a7, 1.04));
   const bg = document.createElement("canvas");
   bg.width = bg.height = 256;
   const c = bg.getContext("2d"),
     gradient = c.createRadialGradient(133, 105, 9, 128, 128, 167);
-  gradient.addColorStop(0, "#52605e");
-  gradient.addColorStop(0.56, "#20323e");
-  gradient.addColorStop(1, "#090c17");
+  gradient.addColorStop(0, "#e8cfc1");
+  gradient.addColorStop(0.56, "#766265");
+  gradient.addColorStop(1, "#231d2b");
   c.fillStyle = gradient;
   c.fillRect(0, 0, 256, 256);
   stage.background = new T.CanvasTexture(bg);
   stage.background.colorSpace = T.SRGBColorSpace;
-  tube(stage, 0x1e2029, 0, -0.125, 0, 1.43, 0.235, 1.485, 96);
-  tube(stage, 0xdfa644, 0, -0.052, 0, 1.45, 0.015, 1.45, 96);
+  tube(stage, 0x42343a, 0, -0.125, 0, 1.43, 0.235, 1.485, 96);
+  tube(stage, 0xe0a661, 0, -0.052, 0, 1.45, 0.015, 1.45, 96);
   const shade = mesh(
     stage,
     new T.PlaneGeometry(2.8, 2.3),
@@ -63,7 +63,7 @@ export function gallery(actors, scene, present) {
     root.rotation.set(0, 0, 0);
     turntable.scale.setScalar([1, 0.956, 1.16, 0.495][index]);
     yaw = -0.29;
-    tilt = 0.12;
+    tilt = 0.06;
   }
   panel.onpointerdown = (e) => {
     if (e.target.closest("button")) return;
@@ -124,7 +124,7 @@ export function gallery(actors, scene, present) {
       );
       cam.lookAt(0, 0.872, 0);
       cam.updateProjectionMatrix();
-      present(stage,cam,t,distance);
+      present(stage, cam, t, distance);
     },
   };
 }
