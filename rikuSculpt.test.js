@@ -15,5 +15,10 @@ test('Riku sculpt is self contained, within size and triangle budgets', () => {
   assert.ok(json.meshes.some(m => m.name.includes('headband')));
   const triangles = json.meshes.flatMap(m=>m.primitives)
     .reduce((sum, p) => sum + json.accessors[p.indices].count / 3, 0);
-  assert.ok(triangles < 60_000, 'sculpt stays cheaper than a high-tier grain layer');
+  assert.ok(triangles < 105_000, 'two LODs plus fused hands stay bounded');
+  const large=json.meshes.find(m=>m.name.includes("shell high")),small=json.meshes.find(m=>m.name.includes("shell low"));
+  const tri=m=>json.accessors[m.primitives[0].indices].count/3;
+  assert.ok(tri(small)<20_000 && tri(large)>tri(small)*2, 'mobile and studio use distinct geometries');
+  assert.ok(json.extensionsUsed.includes("EXT_meshopt_compression"));
+  assert.equal(json.nodes.filter(n=>/^Riku arm (left|right)$/.test(n.name)).length,2);
 });

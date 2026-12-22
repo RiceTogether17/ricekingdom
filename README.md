@@ -38,3 +38,28 @@ This first playable chapter has a smooth follow camera with a wider view at the 
 Choose **Characters** on the title screen. Drag horizontally to rotate each character or vertically to tilt the view. Select the arrows to change characters. Back or Escape returns to the village title.
 
 The gallery reuses the four gameplay models. `sculpture.js` builds curved surfaces from cross sections. `heroes.js` and `dinosaurs.js` define their materials, joints and poses. `gallery.js` handles the turntable and studio lighting. Keep independently moving joints outside static batches.
+
+### Rebuild the authored Riku asset (optional art workflow)
+
+Riku's embedded GLB contains the original high-detail and mobile rice shells,
+woven headband and knot, plus voxel-fused hands. The source is in
+`tools/bake_riku.py` and `tools/export_riku.py`. The game loads the binary
+offline through the bundled Three.js GLTFLoader and MeshoptDecoder; Giri
+still uses the procedural rig. No toolchain is required to play or build.
+
+To regenerate the GLB from the same procedural sculpt in Blender 4.3, use a
+Python environment with NumPy, SciPy and Pillow and the local Noto Serif CJK
+font, then run (from the repository root):
+
+```sh
+python tools/bake_riku.py
+RIKU_ASSET=/tmp/riku-sculpt-raw.glb blender -b --factory-startup --python tools/export_riku.py
+npm install --prefix /tmp/riku-opt @gltf-transform/core@4.5.1 @gltf-transform/functions@4.5.1 @gltf-transform/extensions@4.5.1 meshoptimizer@1.3.0
+RIKU_MESHOPT_MODULES=/tmp/riku-opt/node_modules node tools/compress_riku.mjs /tmp/riku-sculpt-raw.glb assets/riku-sculpt.glb
+npm test && npm run build
+```
+
+The optional art toolchain is not part of the runtime. The GLB embeds all
+textures, including rice normal, colour and roughness atlases and the woven
+cloth atlas. Low graphics uses the smaller rice mesh; Medium/High use the
+more detailed sculpture with softer, layered rice highlights.

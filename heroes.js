@@ -352,7 +352,7 @@ function banknote(g, baked = false) {
     );
     pos.setZ(
       i,
-      0.700 + 0.054 * T.MathUtils.smoothstep(y, -0.04, 0.29) +
+      0.700 + 0.054 * T.MathUtils.smoothstep(y, -0.04, 0.29) + (baked ? 0.029 * T.MathUtils.smoothstep(-y, .17, .32) : 0) +
         0.006 * Math.sin(x * 17 + y * 4) -
         0.49 * x * x -
         0.375 * y * y -
@@ -722,10 +722,10 @@ export function hero(scene, giri = false, bakedRiku = null) {
     eyes = [],
     tails = [];
   const baked = !giri && bakedRiku;
-  const detail = baked ? () => {} : riceBody(solid, body, giri);
+  const detail = baked ? baked.detail : riceBody(solid, body, giri);
   // The authored torso and cloth use the same animated body pivot as the
   // procedural hands, eyes, feet, blade, knot tails and banknote.
-  if (baked) body.add(baked);
+  if (baked) body.add(baked.model);
   const blade = group(root, 0, 0.705, 0);
   blade.visible = false;
   let grip;
@@ -772,30 +772,9 @@ export function hero(scene, giri = false, bakedRiku = null) {
     const arm = group(body, s * (baked ? .684 : .723), 0.742, baked ? .22 : .238);
     const hand = group(arm);
     if (baked) {
-      // One compact rice hand, smoothly tapering into three shallow
-      // finger lobes; no detached thumb or round "mittens".
-      const part = sculpt(hand, armSkin, [
-        [-.305, .014, .012, .075, s*.045],
-        [-.282, .071, .064, .085, s*.060],
-        [-.220, .097, .091, .069, s*.069],
-        [-.113, .119, .110, .04, s*.045],
-        [.034, .103, .094, .009, s*.013],
-        [.098, .057, .055, 0, 0],
-        [.121, .015, .014, -.008, 0],
-      ], 36, 30, ([x,y,z],a)=>{
-        const fingers=.014*Math.cos(a*3)*Math.exp(-(((y+.255)/.06)**2));
-        return [x,y+fingers,z];
-      });
-      const p=part.geometry.attributes.position;
-      const colours=new T.BufferAttribute(new Float32Array(p.count*3),3);
-      for(let j=0;j<p.count;j++){
-        const x=p.getX(j)*s,y=p.getY(j),z=p.getZ(j);
-        const field=-x+.07*Math.sin(y*31+z*28)-.11*Math.sin(y*9);
-        const stain=T.MathUtils.smoothstep(field,.025,.11)*(1-T.MathUtils.smoothstep(-y,.14,.28));
-        const c=new T.Color(0xfff4df).lerp(new T.Color(0x9d4c1d),stain);
-        colours.setXYZ(j,c.r,c.g,c.b);
-      }
-      part.geometry.setAttribute("color",colours);
+      // The voxel-fused Blender hands extend from the same animated arm
+      // pivots. Keep their quantized mesh transforms unbatched.
+      hand.add(baked.hands[s < 0 ? 0 : 1]);
     } else {
     // Carry the glaze down the inside of each arm, leaving the fingers white.
     const armMesh = new T.SphereGeometry(1, 32, 22);
@@ -837,7 +816,7 @@ export function hero(scene, giri = false, bakedRiku = null) {
         0.068,
       );
     }
-    batch(hand);
+    if (!baked) batch(hand);
     hands.push(arm);
     const foot = group(root, s * (baked ? .409 : .452), 0.125, baked ? .273 : .298);
     if (baked) foot.scale.setScalar(.74);
