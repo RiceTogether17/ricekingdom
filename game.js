@@ -9,7 +9,7 @@ import * as T from "three";
 import { group, tube, mesh, ball, box, pi, gold, dark, batch } from "./models.js";
 import { village } from "./village.js";
 import { create, goal, grainCount, step, coins, open, clamp } from "./quest.js";
-import { followCamera } from "./camera.js";
+import { followCamera, target, occlusion, fadeFor, LITTLE } from "./camera.js";
 import { touchStick, pressButton } from "./controls.js";
 import { templeBell, ENDING } from "./bell.js";
 const el = (id) => document.getElementById(id);
@@ -172,7 +172,7 @@ let seed = 0,
   portrait;
 const keys = new Set(),
   stick = { x: 0, z: 0, id: null };
-let releaseStick = null;
+let releaseStick = null, clearFade = null;
 let jump = false,
   slash = false;
 function emit(type, pos) {
@@ -267,6 +267,7 @@ function resetInput() {
   keys.clear();
   jump = slash = false;
   releaseStick?.();
+  clearFade?.();
 }
 const cast = gallery([riku, giri, ...foes], scene, present);
 el("meet").onclick = () => {
@@ -390,8 +391,20 @@ function update(dt) {
   el("tip").textContent = active?.phase === "charge" ? "Red ring! Jump!" : q.tip;
 }
 let follow=null
+// Riku's own surfaces, set up once so he can fade without a shader change mid-fight.
+const rikuSkin=new Set()
+riku.body.traverse(o=>{if(o.isSkinnedMesh)rikuSkin.add(o.material)})
+
+let fade=0
+clearFade=()=>{fade=0;for(const m of rikuSkin){m.opacity=1;m.transparent=false}}
 function chase(dt){
   follow=followCamera(follow,cam,q,dt,{portrait,pick,reveal,ending,impact,time})
+  // If Riku still covers a dino at close range, fade him a little, as action games do.
+  cam.updateMatrixWorld()
+  const lock=mode==="play"?target(q):null
+  const covered=lock&&!lock.big?occlusion(cam,q,lock.foe,LITTLE)*lock.weight:0
+  fade=T.MathUtils.damp(fade,fadeFor(covered),10,dt)
+  for(const m of rikuSkin){m.opacity=1-fade;m.transparent=fade>.02}
 }
 function draw(dt) {
   if (mode === "cast") {

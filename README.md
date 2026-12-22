@@ -30,7 +30,7 @@ Auto starts from device capabilities and adjusts resolution and quality with sus
 - `models.js` creates the characters and shared geometry.
 - `village.js` builds the village, bridge, shrine and scenery.
 - `quest.js` contains the game rules and can run independently of the renderer.
-- `camera.js` frames the follow camera. It rises for the little dino so the dino and its red ring stay in view over Riku's head, and it frames Riku and the bell for the ending.
+- `camera.js` frames the follow camera like a third-person action game. While exploring it sits over Riku's shoulder, so he stands off centre and the lane ahead stays open. Near a dino it turns to face the dino and swings out to the side, so the dino is seen past Riku's shoulder. If Riku still covers the little dino at close range, he fades a little. It also frames Riku and the bell for the ending.
 - `controls.js` handles the touch move pad and the Jump and Slash buttons.
 - `bell.js` builds the temple bell, its frame and striker, and times the ending: the bell drops into its frame when the guardian falls, and the striker rings it once Riku reaches it.
 - `festival.js` hangs the lantern ropes and hides each rope once the camera is nearly under it.
