@@ -55,12 +55,12 @@ function riceBody(g, body, giri) {
     g,
     skin,
     [
-      [0.119, 0, 0],
-      [0.121, 0.46, 0.34],
-      [0.168, 0.708, 0.537],
-      [0.3, 0.79, 0.602],
+      [0.048, 0, 0],
+      [0.055, 0.42, 0.34],
+      [0.124, 0.67, 0.504],
+      [0.3, 0.802, 0.602],
       [0.55, 0.818, 0.633],
-      [0.8, 0.768, 0.608],
+      [0.8, 0.783, 0.608],
       [1.06, 0.695, 0.56],
       [1.3, 0.608, 0.495],
       [1.48, 0.507, 0.408],
@@ -80,8 +80,8 @@ function riceBody(g, body, giri) {
   );
   const pos = core.geometry.attributes.position;
   const colour = new T.BufferAttribute(new Float32Array(pos.count * 3), 3);
-  const whiteRice = new T.Color(0xe6cebb),
-    sauce = new T.Color(0x672b0c);
+  const whiteRice = new T.Color(0xe9d8c6),
+    sauce = new T.Color(0x76340e);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
       y = pos.getY(i),
@@ -92,15 +92,15 @@ function riceBody(g, body, giri) {
   core.geometry.setAttribute("color", colour);
   return coat(body, core, sides, rows, giri);
 }
-function rikuFace(g, body, eyes) {
+function rikuFace(g, body, eyes, baked = false) {
   for (const s of [-1, 1]) {
-    const eye = group(body, s * 0.255, 1.047, 0.551);
+    const eye = group(body, s * (baked ? .230 : .255), 1.047, baked ? .532 : .551);
     eye.rotation.x = -0.18;
     eye.rotation.y = s * 0.31;
     eye.rotation.z = s * 0.095;
     for (const [r, c, z] of [
-      [0.112, 0x729337, 0],
-      [0.095, pupil, 0.013],
+      [0.108, 0x344321, 0],
+      [0.103, pupil, 0.013],
     ]) {
       mesh(
         eye,
@@ -109,17 +109,16 @@ function rikuFace(g, body, eyes) {
         0,
         0,
         z,
-      ).scale.set(1, 0.85, 0.38);
+      ).scale.set(1, 0.85, 0.45);
     }
-    for (let i = 1; i < 8; i++)
-      ball(
-        eye,
-        0xc2c477,
-        0.103 * Math.cos((i * pi) / 8),
-        -0.086 * Math.sin((i * pi) / 8),
-        0.023,
-        0.006,
-      );
+    // Speckled tea-green rim follows the upper edge, not an eyebrow.
+    // The small irregular dots lie immediately against the eyelid.
+    for (let i = 0; i < (baked ? 20 : 24); i++) {
+      const f = ((i * .6180339) % 1), u = (f - 0.5) * .232;
+      const v = .002 + .009 * Math.sin(f * pi) + .006 * Math.sin(i * 2.4);
+      ball(eye, [0x748b43, 0xb0b57d, 0x8b9b5c][i % 3],
+        u, v, .013 + .020 * (1-u*u/.014), .003 + .002 * Math.sin(i*8)**2);
+    }
     line(
       eye,
       pupil,
@@ -133,28 +132,43 @@ function rikuFace(g, body, eyes) {
     batch(eye);
     eyes.push(eye);
   }
+  if (baked) {
+    // A shallow, natural deadpan mouth, never a smile or rectangular bar.
+    ball(g, 0x21100e, 0, .883, .614, .086, .0155, .018);
+    ball(g, 0x6b3226, 0, .879, .630, .052, .004, .004);
+  } else {
   line(
     g,
     ink,
     [
       [-0.094, 0.883, 0.623],
-      [0, 0.884, 0.631],
+      [0, 0.883, 0.631],
       [0.094, 0.883, 0.623],
     ],
-    0.011,
+    0.014,
   );
+  }
 }
 function headband(g) {
   const band = texture(1024, 144, (c) => {
-    c.fillStyle = "#19151a";
+    c.fillStyle = "#2a211e";
     c.fillRect(0, 0, 1024, 144);
+    // A tightly woven charcoal cloth, with dye variation across folds.
+    for (let y = 0; y < 144; y += 2) {
+      c.fillStyle = y % 4 ? "#70564b38" : "#140e0e66";
+      c.fillRect(0, y, 1024, 1);
+    }
+    for (let x=0;x<1024;x+=3) {
+      c.fillStyle=x%2?"#8b776128":"#100b0b35";
+      c.fillRect(x,0,1,144);
+    }
     c.translate(512, 0);
     c.scale(0.62, 1);
     c.translate(-512, 0);
     const disk = c.createLinearGradient(0, 28, 0, 116);
-    disk.addColorStop(0, "#981617");
-    disk.addColorStop(0.55, "#f43223");
-    disk.addColorStop(1, "#b11918");
+    disk.addColorStop(0, "#a11d1c");
+    disk.addColorStop(0.55, "#da2e25");
+    disk.addColorStop(1, "#861811");
     c.fillStyle = disk;
     c.beginPath();
     c.arc(512, 72, 41, 0, 2 * pi);
@@ -172,7 +186,7 @@ function headband(g) {
       c.restore();
     }
   });
-  band.roughness = 0.9;
+  band.roughness = 0.86;
   const weave = texture(512, 128, (c) => {
     c.fillStyle = "#555";
     c.fillRect(0, 0, 512, 128);
@@ -187,7 +201,7 @@ function headband(g) {
   band.normalMap = relief(weave.map, 0.82);
   band.normalScale.setScalar(0.48);
   band.roughnessMap = null;
-  band.normalMap.repeat.set(4, 1);
+  band.normalMap.repeat.set(6, 2);
   const wrap = sculpt(
     g,
     band,
@@ -205,8 +219,8 @@ function headband(g) {
     ([x, y, z], a, t) => {
       const fold =
         1 +
-        0.024 *
-          Math.sin(t * 17 + 3 * Math.sin(a * 2)) *
+        0.029 *
+          Math.sin(t * 14 + 1.4 * Math.sin(a * 2)) *
           (0.24 + Math.abs(Math.sin(a)));
       return [
         x * fold,
@@ -232,7 +246,7 @@ function headband(g) {
         Math.cos(a) * d,
       ];
     });
-    line(g, 0x24191a, path, 0.014);
+    line(g, 0x24191a, path, 0.009);
   }
   ball(g, ink, -0.303, 1.29, -0.698, 0.123, 0.153, 0.107);
   for (const side of [-1, 1]) {
@@ -249,7 +263,7 @@ function headband(g) {
     loop.rotation.z = side * 0.32;
   }
 }
-function banknote(g) {
+function banknote(g, baked = false) {
   const note = texture(420, 360, (c) => {
     const paper = c.createLinearGradient(0, 0, 360, 360);
     paper.addColorStop(0, "#9fa566");
@@ -338,7 +352,7 @@ function banknote(g) {
     );
     pos.setZ(
       i,
-      0.693 +
+      0.700 + 0.054 * T.MathUtils.smoothstep(y, -0.04, 0.29) + (baked ? 0.029 * T.MathUtils.smoothstep(-y, .17, .32) : 0) +
         0.006 * Math.sin(x * 17 + y * 4) -
         0.49 * x * x -
         0.375 * y * y -
@@ -346,7 +360,7 @@ function banknote(g) {
     );
   }
   paper.computeVertexNormals();
-  mesh(g, paper, note, 0, 0.444, 0);
+  mesh(g, paper, note, 0, baked ? .394 : .444, 0);
 }
 function steamer(g) {
   const bamboo = texture(1024, 160, (c) => {
@@ -361,9 +375,13 @@ function steamer(g) {
       gr.addColorStop(p, tone);
     c.fillStyle = gr;
     c.fillRect(0, 0, 1024, 160);
-    for (let i = 0; i < 700; i++) {
-      c.fillStyle = i % 2 ? "#75380c60" : "#ffe29488";
-      c.fillRect(rand() * 1024, rand() * 160, rand() * 103, rand() * 2);
+    for (let y=3;y<158;y+=2) {
+      c.fillStyle=y%4?"#8a461b45":"#ffdf9d88";
+      c.fillRect(0,y,1024,1);
+    }
+    for (let i=0;i<460;i++) {
+      c.fillStyle=i%2?"#8e4d2624":"#fff0bc4d";
+      c.fillRect(rand()*1024,rand()*160,30+rand()*200,.65);
     }
     c.fillStyle = "#6f371a99";
     c.fillRect(411, 27, 2, 111);
@@ -392,12 +410,17 @@ function steamer(g) {
   // The two directions have opposite phases at every crossing.
   const darkBamboo = 0x955323;
   tube(g, darkBamboo, 0, 1.711, 0, 0.805, 0.04, 0.805, 48).scale.z = 0.81;
-  const cane = new T.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.51,
+  const cane = texture(64,128,c=>{
+    c.fillStyle="#f0cd94";c.fillRect(0,0,64,128);
+    for(let x=0;x<64;x+=2){
+      c.fillStyle=x%4?"#a7733b4a":"#fff1b97a";
+      c.fillRect(x,0,1,128);
+    }
   });
-  const step = 0.118;
-  for (let i = -6; i <= 6; i++) {
+  cane.vertexColors=true;
+  cane.roughness=.46;
+  const step = 0.162;
+  for (let i = -4; i <= 4; i++) {
     for (let axis = 0; axis < 2; axis++) {
       const strip = new T.PlaneGeometry(1, 1, 4, 54);
       const p = strip.attributes.position;
@@ -407,15 +430,15 @@ function steamer(g) {
           v = p.getY(k) * 2;
         const f = step * (i + u * 0.475),
           t = v * Math.sqrt(0.816 ** 2 - f * f);
-        const weave = 0.026 * Math.cos((t * pi) / step + (axis + i) * pi);
+        const weave = 0.012 * Math.cos((t * pi) / step + (axis + i) * pi);
         const y =
           1.735 +
-          0.256 * (1 - (t * t + f * f) / 0.666) +
+          0.225 * (1 - (t * t + f * f) / 0.666) +
           weave +
-          0.016 * (1 - u * u);
+          0.006 * (1 - u * u);
         // Shade the underside as each strip passes beneath its neighbour.
         const tint = new T.Color(axis ? 0xe3a259 : 0xffcc8d).multiplyScalar(
-          (0.62 + weave * 15) * (1 - 0.32 * u * u),
+          (0.83 + weave * 7) * (1 - 0.19 * u * u),
         );
         shades.setXYZ(k, tint.r, tint.g, tint.b);
         p.setXYZ(k, axis ? f : t, y, (axis ? -t : f) * 0.808);
@@ -426,7 +449,7 @@ function steamer(g) {
     }
   }
   rim(g, 0xedb673, 1.737, 0.816, 0.661, 0.019);
-  ball(g, 0xda9f59, 0, 2.003, 0, 0.116, 0.057, 0.101);
+  ball(g, 0xda9f59, 0, 1.982, 0, 0.092, 0.035, 0.093);
   const dough = new T.MeshStandardMaterial({
     color: 0xffba58,
     roughness: 0.43,
@@ -445,12 +468,16 @@ function steamer(g) {
       p.setXYZ(
         k,
         x * 0.198,
-        y * 0.122 + 0.155 * x * x,
+        y * 0.122 + 0.09 * x * x,
         z * (0.13 - 0.032 * y) + fold,
       );
     }
     pleat.computeVertexNormals();
     mesh(ear, pleat, dough, 0, 0, 0);
+    line(ear, 0xd2924f, [
+      [-.183,.069,.022], [-.115,.094,.09], [0,.084,.126],
+      [.115,.094,.09],[.183,.069,.022]
+    ], .009, 9);
     for (let j = -2; j <= 2; j++) {
       const f = j * 0.29;
       line(
@@ -525,7 +552,10 @@ function giriFace(g) {
     }
   });
   egg.normalMap = relief(egg.map, 0.9);
-  egg.roughness = 0.42;
+  egg.roughness = 0.34;
+  // The tiles are cuts in one omelette, not twelve floating squares.
+  const eggCore = new T.MeshStandardMaterial({color:0xe2a922,roughness:.39});
+  ball(g, eggCore, 0, .421, .598, .393, .361, .115);
   for (let i = -1; i <= 1; i++)
     for (let j = -1.5; j <= 1.5; j++) {
       const tile = box(
@@ -533,11 +563,11 @@ function giriFace(g) {
         egg,
         0.259 * i,
         0.421 + 0.172 * j,
-        0.632 - 0.033 * i * i - 0.019 * j * j,
-        0.263,
-        0.179,
-        0.167,
-        0.027,
+        0.660 - 0.032 * i * i - 0.019 * j * j,
+        0.274,
+        0.188,
+        0.175,
+        0.048,
       );
       const pos = tile.geometry.attributes.position;
       for (let k = 0; k < pos.count; k++) {
@@ -613,9 +643,12 @@ function sword(g, drawn) {
   }
   return h;
 }
-function buildKatana(body, blade) {
+function buildKatana(body, blade, baked = false, integrated = false) {
+  let grip;
+  if (!integrated) {
   const scabbard = group(body, 0, 0.902, -0.587);
   scabbard.rotation.z = 0.706;
+  if (baked) { scabbard.position.y = .86; scabbard.scale.setScalar(.86); }
   tube(scabbard, ink, 0, -0.08, 0, 0.083, 1.91, 0.067, 24);
   for (const z of [-0.052, 0.052])
     line(
@@ -630,12 +663,13 @@ function buildKatana(body, blade) {
   tube(scabbard, bronze, 0, -0.995, 0, 0.085, 0.116, 0.079, 24);
   for (const y of [0.02, 0.098, 0.65, 0.83])
     tube(scabbard, bronze, 0, y, 0, 0.089, 0.032, 0.089, 24);
-  const grip = sword(scabbard, false);
+  grip = sword(scabbard, false);
   grip.position.y = 0.795;
   grip.scale.y = 0.84;
   batch(grip);
   body.attach(grip);
   batch(scabbard);
+  } else { grip = group(body); }
   const weapon = sword(blade, true);
   weapon.position.z = 0.879;
   weapon.rotation.x = -pi / 2;
@@ -682,7 +716,7 @@ function buildKatana(body, blade) {
   }
   return grip;
 }
-export function hero(scene, giri = false) {
+export function hero(scene, giri = false, bakedRiku = null) {
   const root = group(scene),
     body = group(root),
     solid = group(body),
@@ -690,22 +724,38 @@ export function hero(scene, giri = false) {
     hands = [],
     eyes = [],
     tails = [];
-  const detail = riceBody(solid, body, giri);
+  if (bakedRiku?.integrated) {
+    body.add(bakedRiku.model);
+    const blade = group(root, 0, 0.705, 0);
+    blade.visible = false;
+    const grip = giri ? undefined : buildKatana(body, blade, false, true);
+    return {root, body, blade, grip, gripBone:bakedRiku.gripBone,
+      feet:bakedRiku.feet, hands:bakedRiku.hands, restFeet:bakedRiku.restFeet,
+      eyes:[], tails:[], detail:bakedRiku.detail, baked:true, integrated:true};
+  }
+  const baked = !giri && bakedRiku;
+  const detail = baked ? baked.detail : riceBody(solid, body, giri);
+  // The authored torso and cloth use the same animated body pivot as the
+  // procedural hands, eyes, feet, blade, knot tails and banknote.
+  if (baked) body.add(baked.model);
   const blade = group(root, 0, 0.705, 0);
   blade.visible = false;
   let grip;
   if (giri) giriFace(solid);
   else {
-    rikuFace(solid, body, eyes);
-    headband(solid);
-    banknote(solid);
-    grip = buildKatana(body, blade);
+    rikuFace(solid, body, eyes, !!baked);
+    if (!baked) headband(solid);
+    if (!baked) banknote(solid, false);
+    grip = buildKatana(body, blade, !!baked);
+    const tieMaterial = baked ? baked.tieMaterial : ink;
     for (let i = 0; i < 2; i++) {
-      const tie = group(body, -0.303, 1.29, -0.702);
+      const tie = group(body, baked ? -.37 : -.303, 1.29, -0.702);
       const strip = sculpt(
         tie,
-        ink,
-        [
+        tieMaterial,
+        baked ? [
+          [0,.042,.029],[.10,.082,.026],[.29,.104,.018],[.435,.098,.014],[.455,.012,.006]
+        ] : [
           [0, 0.065, 0.044],
           [0.12, 0.084, 0.034],
           [0.311, 0.07, 0.031],
@@ -714,7 +764,7 @@ export function hero(scene, giri = false) {
         ],
         12,
         16,
-        ([x, y, z]) => [x + 0.041 * Math.sin(y * 12), y, z],
+        ([x, y, z]) => [x + 0.041 * Math.sin(y * 12), y, z + (baked ? .012*Math.sin(x*52+y*9)*Math.sin(Math.PI*y/.46) : 0)],
       );
       strip.rotation.z = i ? 2.38 : -2.46;
       tails.push(tie);
@@ -731,8 +781,14 @@ export function hero(scene, giri = false) {
       batch(eye);
       eyes.push(eye);
     }
-    const arm = group(body, s * 0.723, 0.742, 0.238);
+    const arm = group(body, s * (baked ? .684 : .723), 0.742, baked ? .22 : .238);
     const hand = group(arm);
+    if (baked) {
+      // The voxel-fused Blender hands extend from the same animated arm
+      // pivots. Keep their quantized mesh transforms unbatched.
+      hand.add(baked.hands[s < 0 ? 0 : 1]);
+      hand.scale.set(1.05,1.14,1.04);
+    } else {
     // Carry the glaze down the inside of each arm, leaving the fingers white.
     const armMesh = new T.SphereGeometry(1, 32, 22);
     const pos = armMesh.attributes.position;
@@ -760,28 +816,30 @@ export function hero(scene, giri = false) {
     armMesh.setAttribute("color", tint);
     armMesh.computeVertexNormals();
     mesh(hand, armMesh, armSkin, 0, 0, 0);
-    ball(hand, white, s * 0.011, -0.21, 0.149, 0.069, 0.1, 0.081);
+    ball(hand, white, s * 0.001, -0.205, 0.114, 0.064, 0.088, 0.071);
     for (let i = 0; i < 3; i++)
       ball(
         hand,
         white,
-        s * (0.028 + i * 0.041),
-        -0.26 + 0.014 * i,
-        0.089 - 0.065 * i,
+        s * (0.018 + i * 0.039),
+        -0.252 + 0.011 * i,
+        0.095 - 0.044 * i,
         0.069,
         0.088,
         0.068,
       );
-    batch(hand);
+    }
+    if (!baked) batch(hand);
     hands.push(arm);
-    const foot = group(root, s * 0.452, 0.125, 0.095);
-    ball(foot, white, 0, 0, 0, 0.109, 0.125, 0.143);
+    const foot = group(root, s * (baked ? .409 : .452), 0.125, baked ? .273 : .298);
+    if (baked) foot.scale.set(.76,.63,.82);
+    ball(foot, baked ? 0xeed6b9 : white, 0, -0.021, 0, 0.115, 0.101, 0.147);
     for (let j = -1; j <= 1; j++)
-      ball(foot, white, j * 0.053, -0.068, 0.106, 0.041, 0.05, 0.061);
+      ball(foot, baked ? 0xeed6b9 : white, j * 0.053, -0.061, 0.105, 0.042, 0.036, 0.059);
     batch(foot);
     feet.push(foot);
   }
-  return { root, body, feet, hands, blade, eyes, tails, grip, detail };
+  return { root, body, feet, hands, blade, eyes, tails, grip, detail, baked: !!baked };
 }
 export function poseHero(actor, q, t, dt) {
   actor.detail(quality.tier);
@@ -798,7 +856,17 @@ export function poseHero(actor, q, t, dt) {
     const s = i ? 1 : -1,
       step = s * stride;
     const foot = actor.feet[i];
-    foot.position.z = 0.095 + step * 0.193 + s * 0.136 * airborne;
+    if (actor.integrated) {
+      const rest=actor.restFeet[i];
+      foot.position.z=rest.z+step*.095+s*.052*airborne;
+      foot.position.y=rest.y+Math.max(0,-step)*.072+.026*airborne;
+      foot.rotation.x=-step*.30+s*airborne*.24;
+      const arm=actor.hands[i];
+      arm.rotation.z=s*(.04+.34*airborne+(q===null&&i===0 ? .14+.08*Math.sin(t*3) : 0));
+      arm.rotation.x=step*.48-.84*strike;
+      continue;
+    }
+    foot.position.z = (actor.baked ? .273 : .298) + step * 0.193 + s * 0.136 * airborne;
     foot.position.y = 0.125 + Math.max(0, -step) * 0.125 + 0.042 * airborne;
     foot.rotation.x = -step * 0.52 + s * airborne * 0.45;
     const arm = actor.hands[i];
@@ -826,7 +894,7 @@ export function poseHero(actor, q, t, dt) {
   const press =
     pick(0.08, 0.12, 0.15) * land * Math.cos((1 - land) * 5) - 0.048 * airborne;
   actor.body.scale.set(
-    (actor.grip ? 0.91 : 0.95) * (1 + press * 0.5),
+    (actor.integrated ? 1 : actor.baked ? 0.92 : actor.grip ? 0.98 : 1) * (1 + press * 0.5),
     1 - press,
     1 + press * 0.5,
   );

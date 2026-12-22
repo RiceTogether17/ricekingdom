@@ -3,6 +3,7 @@ import {quality,levels,pick,detect,select,adapt,textures} from "./quality.js";
 import { gallery } from "./gallery.js";
 import { dino, poseDino } from "./dinosaurs.js";
 import { hero, poseHero } from "./heroes.js";
+import { loadRikuSculpt, loadGiriSculpt } from "./rikuSculpt.js";
 import { lighting, glowMap } from "./atmosphere.js";
 import * as T from "three";
 import { group, tube, mesh, ball, box, pi, gold, dark, batch } from "./models.js";
@@ -27,8 +28,9 @@ const illuminate = lighting(scene, renderer);
 await progress(32);
 const { petals, arch } = village(scene);
 await progress(62);
-const riku = hero(scene),
-  giri = hero(scene, true),
+const [bakedRiku,bakedGiri] = await Promise.all([loadRikuSculpt(),loadGiriSculpt()]);
+const riku = hero(scene, false, bakedRiku),
+  giri = hero(scene, true, bakedGiri),
   foes = [dino(scene, false), dino(scene, true)];
 giri.root.position.set(2, 0, 6.4);
 giri.root.rotation.y = -0.62;
@@ -475,11 +477,12 @@ function draw(dt) {
     part.material.opacity=(i===1?.56:1-(i-2)*.21)*prep*(1-release)
   })
   riku.grip.visible = !riku.blade.visible;
+  if (riku.integrated) riku.gripBone.scale.setScalar(riku.blade.visible ? .001 : 1);
   riku.blade.rotation.y=-.86-.53*prep+2.76*cut+.32*release
   riku.blade.rotation.z=.32*(1-2*cut)
   riku.body.rotation.y+=(.5*prep-1.04*cut)*(1-release)
   if(q.won){
-    riku.hands[1].rotation.z=2.48+.16*Math.sin(time*6)
+    riku.hands[1].rotation.z=(riku.integrated ? .72 : 2.48)+.16*Math.sin(time*6)
     riku.body.position.y+=.14*Math.abs(Math.sin(ending*5))
     bell.rotation.z=.5*Math.sin(ending*12)*Math.exp(-ending)
   }else bell.rotation.z=0
@@ -565,7 +568,7 @@ function draw(dt) {
   present(scene,cam,time,ending?cam.position.distanceTo(riku.root.position):0);
 }
 renderer.info.autoReset=false
-const stats=window.riceStats={calls:0,quality:"",triangles:0}
+const stats=window.riceStats={calls:0,quality:"",triangles:0,rikuSculpt:!!bakedRiku,giriSculpt:!!bakedGiri}
 let raf=0
 function frame(now) {
  if(document.hidden)return

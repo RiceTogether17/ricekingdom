@@ -21,7 +21,7 @@ Move close to Giri to see his tip button. Slash within reach of a dinosaur to tu
 
 ## Graphics
 
-Auto starts from device capabilities and adjusts resolution and quality with sustained frame times. Low uses direct rendering, baked shading and contact shadows. Medium adds sky reflections, light shafts, bloom and colour grading on supported devices. High increases shadow resolution and adds film grain and depth of field in Characters and at the bell. Select a level on the title screen to lock the effects tier. Auto still adjusts render scale within that level. The game stops drawing when hidden.
+Auto starts from device capabilities and adjusts resolution and quality with sustained frame times. Low uses direct rendering, baked shading and contact shadows. Medium adds sky reflections, light shafts, bloom and colour grading on supported devices. High increases shadow resolution and adds film grain and depth of field at the bell. Characters uses fixed softbox studio lighting without cinematic post-processing to show the actual geometry. Select a level on the title screen to lock the effects tier. Auto still adjusts render scale within that level. The game stops drawing when hidden.
 
 ## Project structure
 
@@ -31,10 +31,55 @@ Auto starts from device capabilities and adjusts resolution and quality with sus
 - `village.js` builds the village, bridge, shrine and scenery.
 - `quest.js` contains the game rules and can run independently of the renderer.
 
-This first playable chapter has a smooth follow camera with a wider view at the big dino, one short route, two encounters and a replay screen. Progress lasts for one attempt. Models and animations are procedural. There are no accounts, analytics or remote saves.
+This first playable chapter has a smooth follow camera with a wider view at the big dino, one short route, two encounters and a replay screen. Progress lasts for one attempt. The scenery, dinos and animation poses are procedural; Riku and Giri use reference-derived textured 3D meshes. There are no accounts, analytics or remote saves.
 
 ## Characters
 
 Choose **Characters** on the title screen. Drag horizontally to rotate each character or vertically to tilt the view. Select the arrows to change characters. Back or Escape returns to the village title.
 
 The gallery reuses the four gameplay models. `sculpture.js` builds curved surfaces from cross sections. `heroes.js` and `dinosaurs.js` define their materials, joints and poses. `gallery.js` handles the turntable and studio lighting. Keep independently moving joints outside static batches.
+
+### Reference-derived Riku and Giri
+
+Both embedded GLBs come from the user's approved high-resolution 4K
+Meshy reconstructions, followed by local colour, roughness, clearcoat,
+cloth, glaze and facial-detail refinements. The 4K originals and finished
+masters are stored separately; they are not fetched or downsampled at
+runtime. This is a closer reconstruction of the concept sheets, not an
+identical source sculpt. No additional generation credits were spent in
+this integration.
+
+- Riku: 90,000 / 35,000 / 15,998 triangles (High / Medium / Low).
+- Giri: 89,999 / 34,997 / 15,998 triangles. Each GLB shares a 2048px
+  colour+normal atlas and 1024px packed material+clearcoat maps across LODs.
+- The loader decodes meshopt geometry locally and creates localized
+  arm/foot skin weights on the original complete models. Movement,
+  jumps, attack effects, landing squash, Giri's gesture and victory pose
+  retain the existing controls and game rules. The rigid integrated facial
+  details are preserved rather than drawing the old procedural eyes again.
+- High uses the source clearcoat material, Low/Medium use a simpler
+  standard material retaining the normal and roughness maps; all tiers
+  use a subtle warm rim-light approximation for rice.
+- The gallery uses the same gameplay meshes. A missing or corrupt embedded
+  asset falls back to the original procedural actor, not an external URL.
+
+Asset authoring (optional; not needed for build/test): the provided local
+finish masters can be converted using the exact attribute-aware
+simplification and compression recipe in `tools/optimise-masters.mjs`.
+Requires Node 22, `@gltf-transform/core@4.5.1`,
+`@gltf-transform/functions@4.5.1`, `@gltf-transform/extensions@4.5.1`,
+`meshoptimizer@1.3.0`, and `sharp` in a separate local package directory.
+Execute once for each character, with `OPT_DEPS` pointing at that package's
+package.json and the saved final GLB, e.g.:
+
+```sh
+OPT_DEPS=/tmp/rk-opt/package.json node --max-old-space-size=6144 \
+  tools/optimise-masters.mjs Riku /path/to/Riku-Final-Master.glb assets/riku-sculpt.glb
+OPT_DEPS=/tmp/rk-opt/package.json node --max-old-space-size=6144 \
+  tools/optimise-masters.mjs Giri /path/to/Giri-Final-Master.glb assets/giri-sculpt.glb
+npm test && npm run build
+```
+
+Earlier procedural art scripts remain for provenance and the fallback
+workflow, but are not part of the current build or the new masters.
+The complete self-contained build remains below the 15 MB budget.

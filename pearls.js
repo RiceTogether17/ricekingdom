@@ -19,18 +19,18 @@ export function surfaceSamples(geo, sides, rows, giri) {
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const kernels = [],
     seeds = [];
-  for (let h = 0.38; h < arc[rows]; h += 0.059) {
+  for (let h = 0.38; h < arc[rows]; h += 0.068) {
     const row = arc.findIndex((v) => v >= h);
     const x = Math.abs(read(pos, row, sides / 4).x),
       z = Math.abs(read(pos, row, 0).z);
-    const count = Math.round((Math.PI * (x + z)) / 0.084);
+    const count = Math.round((Math.PI * (x + z)) / 0.092);
     const offset = random();
     for (let i = 0; i < count; i++) {
-      const a = (i + offset + 0.32 * (random() - 0.5)) / count;
+      const a = (i + offset + 0.52 * (random() - 0.5)) / count;
       const col = ((a + 1) % 1) * sides;
       const c = Math.floor(col);
       const f = col - c;
-      const height = Math.min(arc[rows], h + 0.024 * (random() - 0.5));
+      const height = Math.min(arc[rows], h + 0.036 * (random() - 0.5));
       const r = arc.findIndex((v) => v >= height);
       const t = (height - arc[r - 1]) / (arc[r] - arc[r - 1]);
       function sample(attr) {
@@ -39,13 +39,13 @@ export function surfaceSamples(geo, sides, rows, giri) {
       }
       const p = sample(pos),
         n = sample(normals).normalize();
-      if (p.y < 0.13 || (giri ? p.y > 1.38 : p.y > 1.17 && p.y < 1.47))
+      if (p.y < 0.085 || (giri ? p.y > 1.38 : p.y > 1.17 && p.y < 1.47))
         continue;
       if (p.z > 0 && Math.abs(p.x) < 0.3 && p.y < 0.72) continue;
       const nearFace =
         p.z > 0.39 && Math.abs(p.x) < 0.38 && p.y > 0.78 && p.y < 1.23;
       const colour = new T.Color(0xfff8ed);
-      if (!giri) colour.lerp(new T.Color(0xa64c0e), soy(p.x, p.y, p.z));
+      if (!giri) colour.lerp(new T.Color(0x884015), soy(p.x, p.y, p.z));
       const shade =
         p.y < 0.23 ? 0.73 : p.y > (giri ? 1.25 : 1.1) && p.y < 1.45 ? 0.81 : 1;
       colour.multiplyScalar(shade * (0.85 + random() * 0.13));
@@ -55,11 +55,11 @@ export function surfaceSamples(geo, sides, rows, giri) {
       );
       const spin = new T.Quaternion().setFromAxisAngle(n, random() * Math.PI);
       rot.premultiply(spin);
-      const size = 0.89 + 0.2 * random();
+      const size = 0.86 + 0.27 * random();
       const scale = new T.Vector3(
-        0.072 * size,
-        0.046 * size,
-        nearFace ? 0.021 : 0.039 * size,
+        0.071 * size,
+        0.044 * size,
+        nearFace ? 0.028 : 0.049 * size,
       );
       const m = new T.Matrix4().compose(
         p.clone().addScaledVector(n, -0.004),
@@ -115,8 +115,8 @@ function shell(tier) {
     // soften the normals so the rice reads as a packed, translucent mass.
     const g = new T.SphereGeometry(
       1,
-      [7, 9, 11][tier],
-      [3, 4, 5][tier],
+      [8, 12, 16][tier],
+      [3, 6, 8][tier],
       0,
       2 * Math.PI,
       0,
@@ -147,7 +147,7 @@ export function coat(body, core, sides, rows, giri) {
     if (!grains.length) continue;
     const rice = grains === kernels;
     const material = new T.MeshStandardMaterial({
-      roughness: rice ? 0.31 : 0.45,
+      roughness: rice ? 0.26 : 0.4,
     });
     if (rice) {
       material.onBeforeCompile = (shader) => {
@@ -158,12 +158,13 @@ export function coat(body, core, sides, rows, giri) {
           float edge=1.-facing;
           // A wide warm bounce, occluded in the crevices, and the soft
           // rectangular glint of a studio light on moist starch.
-          float glint=pow(max(0.,dot(normal,normalize(vec3(-.32,.42,1.)))),92.);
+          float stain=1.-smoothstep(.24,.62,diffuseColor.g);
+          float glint=pow(max(0.,dot(normal,normalize(vec3(-.32,.42,1.)))),72.);
           float kicker=pow(max(0.,dot(normal,normalize(vec3(.75,.33,.62)))),46.);
-          vec3 bounce=diffuseColor.rgb*vec3(.21,.167,.147);
-          outgoingLight=(outgoingLight*.69+bounce)*(.76+.24*facing);
-          outgoingLight+=vec3(1.15,1.,.84)*glint+vec3(.32,.46,.62)*kicker;
-          outgoingLight+=diffuseColor.rgb*.13*edge;
+          vec3 bounce=diffuseColor.rgb*vec3(.26,.19,.15);
+          outgoingLight=(outgoingLight*.76+bounce)*(.69+.31*facing);
+          outgoingLight+=vec3(1.0,.87,.72)*glint*mix(.75,1.3,stain)+vec3(.25,.37,.55)*kicker;
+          outgoingLight+=diffuseColor.rgb*.21*edge;
           #include <opaque_fragment>
         `,
         );

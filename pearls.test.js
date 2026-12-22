@@ -56,3 +56,20 @@ test("changing rice detail preserves the pattern and bounds the number of draws"
   assert.equal(rice.visible, true);
   assert.deepEqual(rice.instanceMatrix.array, matrices);
 });
+
+test("rounded grain refinements preserve a bounded mobile geometry budget", () => {
+  for (const giri of [false, true]) {
+    const body = new Group();
+    const change = coat(body, core, sides, rows, giri);
+    const triangles = () => body.children.reduce(
+      (sum, mesh) => sum + mesh.count * mesh.geometry.index.count / 3, 0);
+    change(0);
+    assert.ok(triangles() < 50000, "mobile rice layer remains under 50k triangles");
+    const low = triangles();
+    change(2);
+    assert.ok(triangles() > low);
+    assert.ok(triangles() < 260000, "studio detail remains bounded");
+    change(0);
+    assert.equal(triangles(), low);
+  }
+});
