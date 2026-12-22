@@ -71,7 +71,7 @@ async function loadSculpt(bytes,name,giri){
   if(!found.low||!found.medium||!found.high)throw Error("Missing character LOD");
   const physical=riceLight(found.high.material);
   // The less expensive mobile material retains the atlas and detailed normal
-  // map. High alone uses the source's separate textured clearcoat pass.
+  // map. High retains the source's physical specular settings.
   const cheap=riceLight(new T.MeshStandardMaterial({
    name:name+" mobile pearl",
    color:physical.color,map:physical.map,normalMap:physical.normalMap,
