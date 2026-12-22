@@ -1,5 +1,7 @@
 """Blender 4.3+ package for the offline original Riku sculpt."""
 import bpy, bmesh, numpy as np, os, math
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 from pathlib import Path
 out=Path(os.environ.get('RIKU_BAKE_DIR','/tmp/riku-bake'))
 target=Path(os.environ.get('RIKU_ASSET','assets/riku-sculpt.glb')).resolve()
@@ -55,16 +57,40 @@ for poly in mesh.polygons:
  poly.use_smooth=True
  for loop in poly.loop_indices:uv[loop].uv=flat[mesh.loops[loop].vertex_index]
 ob=bpy.data.objects.new(mesh.name,mesh);bpy.context.collection.objects.link(ob);ob.data.materials.append(highRice)
-# A little trapped-light occlusion at the base of each rice kernel.
+# Bake local self-occlusion from the actual kernel geometry. A compact
+# warm vertex-colour atlas replaces arbitrary dark painted creases.
+# The rays are authoring only, never a runtime operation.
 col=mesh.color_attributes.new(name="Color",type="BYTE_COLOR",domain="POINT")
+bvh=BVHTree.FromPolygons(verts,data['faces'].tolist(),all_triangles=True)
+axis=Vector((0,0,1))
 for vertex in mesh.vertices:
- value=float(data['ambient'][vertex.index]);col.data[vertex.index].color=(value,value,value,1)
-# The albedo remains the authored reference-guided UV texture. Vertex
-# colour attenuates only the hidden root of each three-dimensional grain.
+ n=vertex.normal.normalized()
+ if n.length<.1:n=axis
+ t=n.cross(axis)
+ if t.length<.04:t=n.cross(Vector((1,0,0)))
+ t.normalize();b=n.cross(t)
+ origin=vertex.co+n*.0028
+ darkness=0.
+ # Five rays over a cosine-weighted cone. Thin contact shadows are
+ # warm, not sooty black. Near hits contribute most.
+ for k in range(5):
+  a=k*math.tau/5+vertex.index*.6180339
+  direction=(n*.71+(t*math.cos(a)+b*math.sin(a))*.705).normalized()
+  loc,norm,face,distance=bvh.ray_cast(origin,direction,.063)
+  if loc is not None:darkness+=max(0.,1.-distance/.063)
+ ao=1.-.34*darkness/5
+ root=float(data['ambient'][vertex.index])
+ value=ao*(.89+.11*root)
+ col.data[vertex.index].color=(value, value*.985, value*.964,1)
+print('Baked rice contact occlusion for',len(mesh.vertices),'vertices')
+# Explicitly connect map and vertex colour. glTF multiplies these inputs
+# natively; unused colour layers would otherwise be dropped by Blender.
 nodes=highRice.node_tree.nodes;links=highRice.node_tree.links
 bsdf=nodes.get('Principled BSDF')
 image_node=next(n for n in nodes if n.type=='TEX_IMAGE' and n.image.name.startswith('rice-high'))
-
+vertex_colour=nodes.new('ShaderNodeVertexColor');vertex_colour.layer_name='Color'
+product=nodes.new('ShaderNodeMixRGB');product.blend_type='MULTIPLY';product.inputs[0].default_value=1
+links.new(image_node.outputs['Color'],product.inputs[1]);links.new(vertex_colour.outputs['Color'],product.inputs[2]);links.new(product.outputs['Color'],bsdf.inputs['Base Color'])
 
 
 meshgrid('Riku sculpted rice shell low','rice-mobile.npz',rice)
@@ -78,7 +104,18 @@ for k,(x,y,z,sx,sy,sz,rot) in enumerate([
  bpy.ops.mesh.primitive_uv_sphere_add(segments=40,ring_count=24,location=xyz((x,y,z)))
  ob=bpy.context.object;ob.name='Back knot '+str(k);ob.scale=(sx,sz,sy);ob.rotation_euler[1]=rot
  for vert in ob.data.vertices:
-  p=vert.co;f=1+.045*math.sin(p.z*9+p.x*4);p.y*=f;p.z*=1+.027*math.cos(p.x*12)
+  p=vert.co
+  if k:
+   toward=p.x*(1 if k==1 else -1)
+   fold=math.cos(p.z*13+p.x*3.5)
+   gathering=.70+.30*(1-toward)*.5
+   p.z*=gathering*(1+.10*math.cos(p.x*8+p.z*4))
+   p.y*=.62+.24*(1-toward)*.5+.10*fold
+   p.y+=.10*math.sin(p.z*11+p.x*4)*(1-toward*toward)
+   p.x=math.copysign(abs(p.x)**.84,p.x)
+  else:
+   p.y*=.82+.14*math.cos(p.x*12)
+   p.z*=1+.08*math.sin(p.x*8+p.y*4)
  for poly in ob.data.polygons:poly.use_smooth=True
  ob.data.materials.append(plain)
  bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
@@ -112,7 +149,7 @@ for s in (-1,1):
  smooth=ob.modifiers.new("Rice finger blend","SMOOTH");smooth.factor=.62;smooth.iterations=4;bpy.ops.object.modifier_apply(modifier=smooth.name)
  dec=ob.modifiers.new("Mobile hand topology","DECIMATE");dec.ratio=.48;bpy.ops.object.modifier_apply(modifier=dec.name)
  color=ob.data.color_attributes.new(name="Color",type="BYTE_COLOR",domain="POINT")
- ivory=np.array(srgb((250,238,221)));soy=np.array(srgb((174,85,21)))
+ ivory=np.array(srgb((250,238,221)));soy=np.array(srgb((153,75,18)))
  for vert in ob.data.vertices:
   x,y,z=vert.co;v=float(z);u=float(x)*s;front=float(-y)
   stain=np.clip((-u+.035*math.sin(v*29+front*25)-.012)/.10,0,1)
@@ -121,7 +158,10 @@ for s in (-1,1):
   a=ivory*(1-stain)+soy*stain;color.data[vert.index].color=(*a,1)
  for poly in ob.data.polygons:poly.use_smooth=True
  for vert in ob.data.vertices:
-  x,y,z=vert.co; relief=.0045*math.sin(x*58+z*28)*math.cos(y*55-z*20);vert.co+=vert.normal*relief
+  x,y,z=vert.co
+  k=max(0.,math.sin(x*71+z*27)*math.cos(y*58-z*33))
+  relief=.0095*(k**1.5)*float(np.clip((z+.235)/.095,0,1))
+  vert.co+=vert.normal*relief
  ob.data.materials.append(armPaint)
 # The approved sheet's actual paper artwork, rectified to a texture on
 # the curved 3D note. This is not a billboard: only the paper is sampled.

@@ -12,11 +12,11 @@ export function gallery(actors, scene, present) {
   const el = (id) => document.getElementById(id);
   const panel = el("gallery");
   const names = ["Riku", "Giri", "Little Dino", "Big Dino"];
-  const sun = new T.DirectionalLight(0xffe7cd, 1.9);
+  const sun = new T.DirectionalLight(0xffebd8, 1.65);
   sun.position.set(-3, 4, 4);
-  const rim = new T.DirectionalLight(0xe1e9ff, 1.65);
+  const rim = new T.DirectionalLight(0xf1e9ff, 1.25);
   rim.position.set(2, 3, -3);
-  stage.add(sun, rim, new T.HemisphereLight(0xf2edec, 0xd4a78a, .63));
+  stage.add(sun, rim, new T.HemisphereLight(0xf2edec, 0xe0c0a8, .57));
   // Original studio softboxes in a tiny equirectangular lighting map.
   // High rice kernels now reflect broad highlights like the reference
   // photos, with no image fetch or fake baked highlight painted on them.
@@ -31,7 +31,7 @@ export function gallery(actors, scene, present) {
   }
   const studio=new T.DataTexture(px,w,h,T.RGBAFormat,T.FloatType);
   studio.mapping=T.EquirectangularReflectionMapping;studio.needsUpdate=true;
-  stage.environment=studio;stage.environmentIntensity=.51;
+  stage.environment=studio;stage.environmentIntensity=.67;
   stage.userData.studio=true;
   const bg = document.createElement("canvas");
   bg.width = bg.height = 256;

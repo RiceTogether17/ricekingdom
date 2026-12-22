@@ -735,7 +735,7 @@ export function hero(scene, giri = false, bakedRiku = null) {
     if (!baked) headband(solid);
     if (!baked) banknote(solid, false);
     grip = buildKatana(body, blade, !!baked);
-    const tieMaterial = baked ? new T.MeshStandardMaterial({ color:0x302720,roughness:.87 }) : ink;
+    const tieMaterial = baked ? baked.tieMaterial : ink;
     for (let i = 0; i < 2; i++) {
       const tie = group(body, baked ? -.37 : -.303, 1.29, -0.702);
       const strip = sculpt(
@@ -752,7 +752,7 @@ export function hero(scene, giri = false, bakedRiku = null) {
         ],
         12,
         16,
-        ([x, y, z]) => [x + 0.041 * Math.sin(y * 12), y, z],
+        ([x, y, z]) => [x + 0.041 * Math.sin(y * 12), y, z + (baked ? .012*Math.sin(x*52+y*9)*Math.sin(Math.PI*y/.46) : 0)],
       );
       strip.rotation.z = i ? 2.38 : -2.46;
       tails.push(tie);

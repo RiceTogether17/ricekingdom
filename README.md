@@ -64,5 +64,9 @@ npm test && npm run build
 The optional art toolchain is not part of the runtime. The GLB embeds all
 textures, including rice normal, colour and roughness atlases and the woven
 cloth atlas. Low and Medium use the smaller rice mesh; High uses the individually
-tessellated, rounded rice kernels with a clearcoat material. The gallery
+tessellated, rounded rice kernels with a clearcoat material and a warm
+subsurface-light approximation. Local contact occlusion is baked by ray
+casting against the real rice mesh during Blender export and validated
+after meshopt compression; the shader does not perform ray tracing. The
+folded knot and moving tails share the woven cloth material. The gallery
 uses original procedural studio softboxes and the same gameplay actors.

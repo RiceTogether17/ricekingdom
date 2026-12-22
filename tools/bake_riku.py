@@ -47,9 +47,9 @@ for mer in np.arange(.10,length-.02,.073):
   angle=math.tau*(ucenter-.5)
   yy,rrx,rrz=prof(vcenter)
   speed=max(.12,math.tau*math.hypot(rrx*math.cos(angle),rrz*math.sin(angle)))
-  a=rng.uniform(.054,.078);b=rng.uniform(.035,.048)
+  a=rng.uniform(.054,.078);b=rng.uniform(.038,.052)
   theta=rng.uniform(-math.pi,math.pi)
-  size=rng.uniform(.033,.051)
+  size=rng.uniform(.029,.047)
   # Smaller surface elevation at the eye/mouth sockets so they're inset,
   # not separate plastic decals.
   face=abs(math.sin(angle)*rrx)<.40 and math.cos(angle)>.77 and .79<yy<1.15
@@ -124,8 +124,8 @@ def save(arr,name,mode='RGB',quality=94):
 save(colour,'rice-colour.jpg',quality=91)
 # True high-detail grain geometry below has its own flatter albedo with no
 # duplicate painted crevice shadows; the 3D kernels provide curvature.
-ivory=(np.zeros((H,W,3))+np.array([231,211,194]))*grainTint[...,None]
-amber=(np.zeros((H,W,3))+np.array([174,85,21]))*grainTint[...,None]
+ivory=(np.zeros((H,W,3))+np.array([239,225,215]))*grainTint[...,None]
+amber=(np.zeros((H,W,3))+np.array([153,75,18]))*grainTint[...,None]
 high=ivory*(1-stain[...,None])+amber*stain[...,None]
 high=high*(1-green[...,None])+np.array([70,95,36])*green[...,None]
 save(high,'rice-high.jpg',quality=88)
@@ -136,7 +136,7 @@ hx=(np.roll(height,-1,axis=1)-np.roll(height,1,axis=1))/(2*np.maximum(.0008,du))
 hy=np.gradient(height,ds,axis=0)
 normal=np.stack([-hx*.78,-hy*.78,np.ones_like(height)],axis=-1)
 normal/=np.linalg.norm(normal,axis=2,keepdims=True)
-save((normal*.5+.5)*255,'rice-normal.jpg',quality=87)
+save((normal*.5+.5)*255,'rice-normal.jpg',quality=82)
 # glTF roughness in G, metalness in B; colour warmth is already baked.
 rough=(.205-.065*stain+.055*(1-occ))*255
 save(np.stack([np.zeros_like(rough)+255,rough,np.zeros_like(rough)],axis=2),'rice-rough.jpg'); im=Image.open(out/'rice-rough.jpg'); im.resize((512,384),Image.Resampling.LANCZOS).save(out/'rice-rough.jpg',quality=93,subsampling=0,optimize=True)
@@ -228,7 +228,7 @@ mask=Image.fromarray(np.uint8(np.clip(f,0,1)*255),'L')
 img.paste(stamp,(BW//2-stamp.width//2,(BH-stamp.height)//2),mask)
 img.save(out/'cloth-colour.jpg',quality=91,subsampling=0,optimize=True)
 n=np.stack([np.sin(bu*math.tau*132)*.21,np.cos(bv*math.tau*58)*.23,np.ones_like(bu)],axis=-1);n/=np.linalg.norm(n,axis=2,keepdims=True)
-save((n*.5+.5)*255,'cloth-normal.jpg',quality=85)
+save((n*.5+.5)*255,'cloth-normal.jpg',quality=82)
 BS,BR=128,40
 U,V=np.meshgrid(np.linspace(0,1,BS+1),np.linspace(0,1,BR+1))
 A=(U-.5)*math.tau; y=1.176+V*.287

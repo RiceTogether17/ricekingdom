@@ -22,6 +22,7 @@ export async function loadRikuSculpt() {
     };
     const hi=find("riku sculpted rice shell high"),lo=find("riku sculpted rice shell low");
     const hands=[find("riku arm left"),find("riku arm right")];
+    const tieMaterial=find("back knot 0").material;
     hands.forEach(arm=>arm.removeFromParent());
     const base = lo.material;
     // Low uses the inexpensive, baked material; the detailed mesh adds a
@@ -34,9 +35,9 @@ export async function loadRikuSculpt() {
       color:hi.material.color,map:hi.material.map,
       roughness:base.roughness,roughnessMap:base.roughnessMap,
       metalness:base.metalness,metalnessMap:base.metalnessMap,
-      clearcoat:.72,clearcoatRoughness:.15,
+      clearcoat:.48,clearcoatRoughness:.20,
 
-      sheen:.12,sheenColor:new T.Color(0xffdfb6),sheenRoughness:.53,
+      sheen:.09,sheenColor:new T.Color(0xffe4c9),sheenRoughness:.52,
       specularIntensity:1.0,
     });
     finish(pearl,.025);
@@ -48,18 +49,27 @@ export async function loadRikuSculpt() {
         // Warm light bleeding through the starchy grain rim. Soy retains a
         // darker, glossy caramel finish rather than a plastic white highlight.
         float riceMask = smoothstep(.19,.64,diffuseColor.g);
-        outgoingLight += diffuseColor.rgb * vec3(.16,.09,.045) * grains * riceMask;
+        // Soft subsurface approximation: forward scattering wraps the
+        // dominant light around thin grains, preserving the warmer
+        // crevices while retaining individual specular highlights.
+        float scatter = 0.;
+        #if NUM_DIR_LIGHTS > 0
+          float nl = dot(normal,directionalLights[0].direction);
+          scatter = max(0.,nl*.52+.48)-max(0.,nl);
+          scatter = max(0.,scatter);
+        #endif
+        outgoingLight += diffuseColor.rgb * (vec3(.22,.15,.10)*grains + vec3(.33,.19,.10)*scatter) * riceMask;
         #include <opaque_fragment>
       `);
     };
-    pearl.customProgramCacheKey=()=>"riku-pearl-physical-v3";
+    pearl.customProgramCacheKey=()=>"riku-pearl-physical-v5";
     hi.material=pearl;
     const detail=tier=>{
       hi.visible=tier===2;
       lo.visible=tier<2;
     };
     detail(0);
-    return {model,hands,detail};
+    return {model,hands,detail,tieMaterial};
   } catch (error) {
     console.warn("Embedded Riku sculpt unavailable; using original rig.", error);
     return null;
