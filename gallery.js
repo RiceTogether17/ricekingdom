@@ -2,7 +2,6 @@ import * as T from "three";
 import { poseHero } from "./heroes.js";
 import { poseDino } from "./dinosaurs.js";
 import { group, mesh, tube, pi } from "./models.js";
-import { glowMap } from "./atmosphere.js";
 
 // Show the actual gameplay rigs under fixed studio lighting. Return them to
 // the village when leaving so we never allocate a second set of meshes.
@@ -13,9 +12,9 @@ export function gallery(actors, scene, present) {
   const el = (id) => document.getElementById(id);
   const panel = el("gallery");
   const names = ["Riku", "Giri", "Little Dino", "Big Dino"];
-  const sun = new T.DirectionalLight(0xffebd5, 1.97);
+  const sun = new T.DirectionalLight(0xffe7cd, 2.55);
   sun.position.set(-3, 4, 4);
-  const rim = new T.DirectionalLight(0xb4deff, 3.6);
+  const rim = new T.DirectionalLight(0xc6ddff, 3.25);
   rim.position.set(2, 3, -3);
   stage.add(sun, rim, new T.HemisphereLight(0xe6f2ff, 0xffc8a7, 1.04));
   const bg = document.createElement("canvas");
@@ -23,20 +22,34 @@ export function gallery(actors, scene, present) {
   const c = bg.getContext("2d"),
     gradient = c.createRadialGradient(133, 105, 9, 128, 128, 167);
   gradient.addColorStop(0, "#e8cfc1");
-  gradient.addColorStop(0.56, "#766265");
-  gradient.addColorStop(1, "#231d2b");
+  gradient.addColorStop(0.56, "#ccbab4");
+  gradient.addColorStop(1, "#a99594");
   c.fillStyle = gradient;
   c.fillRect(0, 0, 256, 256);
   stage.background = new T.CanvasTexture(bg);
   stage.background.colorSpace = T.SRGBColorSpace;
-  tube(stage, 0x42343a, 0, -0.125, 0, 1.43, 0.235, 1.485, 96);
+  tube(stage, 0xb99e95, 0, -0.125, 0, 1.43, 0.235, 1.485, 96);
   tube(stage, 0xe0a661, 0, -0.052, 0, 1.45, 0.015, 1.45, 96);
+  const contact = document.createElement("canvas");
+  contact.width = contact.height = 128;
+  const ctx = contact.getContext("2d");
+  const falloff = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [stop, alpha] of [
+    [0, 0.98],
+    [0.41, 0.94],
+    [0.58, 0.66],
+    [0.74, 0.18],
+    [1, 0],
+  ])
+    falloff.addColorStop(stop, "rgba(255,255,255," + alpha + ")");
+  ctx.fillStyle = falloff;
+  ctx.fillRect(0, 0, 128, 128);
   const shade = mesh(
     stage,
-    new T.PlaneGeometry(2.8, 2.3),
+    new T.PlaneGeometry(2.58, 1.92),
     new T.MeshBasicMaterial({
-      map: glowMap(),
-      color: 0x020205,
+      map: new T.CanvasTexture(contact),
+      color: 0x291311,
       transparent: true,
     }),
     0,
@@ -63,7 +76,7 @@ export function gallery(actors, scene, present) {
     root.rotation.set(0, 0, 0);
     turntable.scale.setScalar([1, 0.956, 1.16, 0.495][index]);
     yaw = -0.29;
-    tilt = 0.06;
+    tilt = 0.025;
   }
   panel.onpointerdown = (e) => {
     if (e.target.closest("button")) return;
@@ -116,13 +129,17 @@ export function gallery(actors, scene, present) {
         );
       }
       cam.aspect = innerWidth / innerHeight;
-      const distance = Math.max(5.25, 4.8 / cam.aspect);
+      cam.fov = index < 2 ? 16 : 31;
+      const distance =
+        index < 2
+          ? Math.max(9.2, 8.7 / cam.aspect)
+          : Math.max(5.25, 4.8 / cam.aspect);
       cam.position.set(
         0,
-        0.872 + distance * Math.sin(tilt),
+        0.945 + distance * Math.sin(tilt),
         distance * Math.cos(tilt),
       );
-      cam.lookAt(0, 0.872, 0);
+      cam.lookAt(0, 0.945, 0);
       cam.updateProjectionMatrix();
       present(stage, cam, t, distance);
     },
