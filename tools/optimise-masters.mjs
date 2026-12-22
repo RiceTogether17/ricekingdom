@@ -47,10 +47,10 @@ for(const node of root.listNodes().filter(n=>n.getMesh()===orig))node.dispose();
 orig.dispose();
 await doc.transform(prune({keepLeaves:false}));
 for(const [i,tex] of root.listTextures().entries()){
- let max=i===0?2048:1024;
- if(tex===material.getNormalTexture())max=2048;
+ const full=tex===material.getBaseColorTexture()||tex===material.getNormalTexture();
+ const max=full?2048:1024;
  const image=Buffer.from(tex.getImage());const meta=await sharp(image).metadata();
- const jpeg=await sharp(image).resize(max,max,{fit:'inside',withoutEnlargement:true}).jpeg({quality:i===0?91:88,chromaSubsampling:'4:4:4'}).toBuffer();
+ const jpeg=await sharp(image).resize(max,max,{fit:'inside',withoutEnlargement:true}).jpeg({quality:tex===material.getBaseColorTexture()?91:tex===material.getNormalTexture()?85:88,chromaSubsampling:'4:4:4'}).toBuffer();
  tex.setImage(new Uint8Array(jpeg)).setMimeType('image/jpeg').setName(name+' atlas '+i);console.log(name,'atlas',i,meta.width,meta.height,'->',max,jpeg.length);
 }
 await doc.transform(meshopt({encoder:E,level:'medium',quantizePosition:14,quantizeTexcoord:14,quantizeNormal:10}));

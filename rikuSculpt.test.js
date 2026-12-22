@@ -14,12 +14,18 @@ function asset(name){
  return {bytes,json,bin:20+jsonLen+8};
 }
 for(const name of ['riku','giri']){
- test(name+' embedded source-derived LODs and all four material atlases stay bounded',()=>{
+ test(name+' embedded source-derived LODs and all three material atlases stay bounded',()=>{
   const {bytes,json}=asset(name);
   assert.ok(bytes.length<=4_500_000);
   assert.ok(json.buffers.every(b=>!b.uri||b.extensions?.EXT_meshopt_compression?.fallback));
-  assert.ok(json.images.length===4&&json.images.every(i=>!i.uri&&i.bufferView!=null));
-  assert.ok(json.extensionsUsed.includes('KHR_materials_clearcoat'));
+  assert.ok(json.images.length===3&&json.images.every(i=>!i.uri&&i.bufferView!=null));
+  assert.ok(json.extensionsUsed.includes('KHR_materials_specular'));
+  assert.equal(json.materials.length,1);
+  const material=json.materials[0],pbr=material.pbrMetallicRoughness;
+  assert.equal(new Set([pbr.baseColorTexture.index,pbr.metallicRoughnessTexture.index,material.normalTexture.index]).size,3);
+  assert.equal(pbr.metallicFactor,.15);
+  assert.equal(material.normalTexture.scale,.42);
+  assert.equal(material.extensions.KHR_materials_specular.specularFactor,.65);
   assert.ok(json.extensionsUsed.includes('EXT_meshopt_compression'));
   assert.equal(json.meshes.length,3);
   const tri=t=>json.accessors[json.meshes.find(m=>m.name.endsWith(t)).primitives[0].indices].count/3;

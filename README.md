@@ -41,23 +41,22 @@ The gallery reuses the four gameplay models. `sculpture.js` builds curved surfac
 
 ### Reference-derived Riku and Giri
 
-Both embedded GLBs come from the user's approved high-resolution 4K
-Meshy reconstructions, followed by local colour, roughness, clearcoat,
-cloth, glaze and facial-detail refinements. The 4K originals and finished
-masters are stored separately; they are not fetched or downsampled at
-runtime. This is a closer reconstruction of the concept sheets, not an
-identical source sculpt. No additional generation credits were spent in
-this integration.
+Both embedded GLBs come from the approved reference-guided Meshy
+reconstructions, with local material and geometry refinement. The final
+pass selectively softens the rear rice-grain relief and preserves the
+front geometry, expressions and accessories. The 150,000-triangle masters
+are stored separately, not fetched at runtime. Exact visual parity with
+the concept sheets is not claimed.
 
-- Riku: 90,000 / 35,000 / 15,998 triangles (High / Medium / Low).
-- Giri: 89,999 / 34,997 / 15,998 triangles. Each GLB shares a 2048px
-  colour+normal atlas and 1024px packed material+clearcoat maps across LODs.
+- Riku and Giri: 90,000 / 35,000 / 16,000 triangles (High / Medium / Low).
+  Each GLB shares 2048px colour and normal atlases and a 1024px packed
+  roughness/metalness atlas across LODs.
 - The loader decodes meshopt geometry locally and creates localized
   arm/foot skin weights on the original complete models. Movement,
   jumps, attack effects, landing squash, Giri's gesture and victory pose
   retain the existing controls and game rules. The rigid integrated facial
   details are preserved rather than drawing the old procedural eyes again.
-- High uses the source clearcoat material, Low/Medium use a simpler
+- High uses the source physical specular material, Low/Medium use a simpler
   standard material retaining the normal and roughness maps; all tiers
   use a subtle warm rim-light approximation for rice.
 - The gallery uses the same gameplay meshes. A missing or corrupt embedded
@@ -74,9 +73,9 @@ package.json and the saved final GLB, e.g.:
 
 ```sh
 OPT_DEPS=/tmp/rk-opt/package.json node --max-old-space-size=6144 \
-  tools/optimise-masters.mjs Riku /path/to/Riku-Final-Master.glb assets/riku-sculpt.glb
+  tools/optimise-masters.mjs Riku /path/to/Riku-Even-Rice-Back-Finish.glb assets/riku-sculpt.glb
 OPT_DEPS=/tmp/rk-opt/package.json node --max-old-space-size=6144 \
-  tools/optimise-masters.mjs Giri /path/to/Giri-Final-Master.glb assets/giri-sculpt.glb
+  tools/optimise-masters.mjs Giri /path/to/Giri-Even-Rice-Back-Finish.glb assets/giri-sculpt.glb
 npm test && npm run build
 ```
 
