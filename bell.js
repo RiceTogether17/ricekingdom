@@ -163,6 +163,7 @@ export function templeBell(scene) {
     if (!free) freed = -1;
     else if (freed < 0) freed = 0;
     else freed += dt;
+    root.visible = free;
     bell.visible = free;
     const drop = free ? dropHeight(freed) : 0;
     const hit = Math.max(0, ending - STRIKE);

@@ -574,6 +574,20 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
       #actions #support:disabled{opacity:.68}
       @media(max-aspect-ratio:1/1){#newRun{position:fixed;bottom:1vh;left:50%;transform:translateX(-50%)}#record{font-size:11px}#chapterTrail{top:12%;left:10px}#actions #support{right:calc(clamp(60px,16vw,80px) + 8px);width:clamp(60px,16vw,80px)}}
       @media(max-height:420px) and (min-aspect-ratio:1/1){#record{font-size:10px}#chapterTrail{top:16%;font-size:10px}}
+      /* The guardian HUD is an overhead status strip, never a caption laid
+         across Riku, the guardian, or the incoming circle. */
+      #hud.guardian-view #goal{display:none}
+      #hud.guardian-view #sound{margin-left:auto}
+      #hud.guardian-view #enemy{top:calc(env(safe-area-inset-top) + 12px);width:min(39vw,330px);border-radius:7px}
+      #hud.guardian-view #health{height:9px}
+      #hud.guardian-view #tip{top:calc(env(safe-area-inset-top) + 46px);bottom:auto;max-width:46%;padding:.28em .7em;font-size:clamp(11px,1.55vw,16px);background:#09151fe8;border-color:#c1a273;white-space:normal}
+      #hud.guardian-view #tip.danger{color:#ffe5a8}
+      #hud.guardian-view #chapterTrail{top:calc(env(safe-area-inset-top) + 60px)}
+      @media(max-aspect-ratio:1/1){
+        #hud.guardian-view #enemy{top:calc(env(safe-area-inset-top) + 66px);width:min(76vw,330px)}
+        #hud.guardian-view #tip{top:calc(env(safe-area-inset-top) + 101px);max-width:84%;font-size:12px}
+        #hud.guardian-view #chapterTrail{top:calc(env(safe-area-inset-top) + 139px)}
+      }
 </style>
   </head>
   <body>

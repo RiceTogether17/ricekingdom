@@ -11,7 +11,7 @@ import * as T from "three";
 import { group, tube, mesh, ball, box, pi, gold, dark, batch } from "./models.js";
 import { village } from "./village.js";
 import { create, goal, grainCount, step, coins, open, clamp, attacks, attackProfile, exposed, retry, troopRoles, wave, waveClear, captainClear, currentThreat, guarded, active as enemyActive, canShow, lanternClear, gardenClear, chapterRoles } from "./quest.js";
-import { followCamera, target, occlusion, fadeFor, LITTLE } from "./camera.js";
+import { followCamera, target, occlusion, fadeFor, LITTLE, inGuardianArena } from "./camera.js";
 import { touchStick, pressButton, holdButton, CHARGE_MS } from "./controls.js";
 import { templeBell, ENDING } from "./bell.js";
 const el = (id) => document.getElementById(id);
@@ -478,13 +478,15 @@ function update(dt) {
   el("storm").classList.toggle("ready",q.focus>=100);
   el("storm").style.setProperty("--fill",q.focus+"%");
   el("stormLabel").textContent=q.focus>=100?"Storm!":`Storm ${q.focus}%`;
+  const arena=inGuardianArena(q);
+  el("hud").classList.toggle("guardian-view",arena);
   const a=q.strike?attacks[q.strike.kind]:null;
-  el("combatState").hidden=!a;
+  el("combatState").hidden=arena||!a;
   el("combatState").textContent=a ? (q.strike.kind==="storm"?"✦ GOLDEN RICE STORM ✦":a.name+(q.combo?" · "+q.combo+"/3":"")) : "";
   const danger=active?.phase==="charge";
-  el("tip").hidden=q.tipTime<=0 && !danger;
+  el("tip").hidden=q.tipTime<=0 && !danger && !(arena&&a);
   el("tip").classList.toggle("danger",!!active);
-  el("tip").textContent=danger ? attackProfile(active).hint : q.tip;
+  el("tip").textContent=danger ? attackProfile(active).hint : arena&&a ? a.name : q.tip;
 }
 let follow=null
 // Riku's own surfaces, set up once so he can fade without a shader change mid-fight.
@@ -498,7 +500,7 @@ function chase(dt){
   // If Riku still covers a dino at close range, fade him a little, as action games do.
   cam.updateMatrixWorld()
   const lock=mode==="play"?target(q):null
-  const covered=lock&&!lock.big&&!lock.crowd?occlusion(cam,q,lock.foe,lock.size||LITTLE)*lock.weight:0
+  const covered=lock&&!lock.crowd?occlusion(cam,q,lock.foe,lock.size||LITTLE)*lock.weight:0
   fade=T.MathUtils.damp(fade,fadeFor(covered),10,dt)
   for(const m of rikuSkin){m.opacity=1-fade;m.transparent=fade>.02}
 }
@@ -508,11 +510,12 @@ function draw(dt) {
     return;
   }
   const title = mode === "title";
+  const arena=!title&&inGuardianArena(q);
   riku.root.position.set(q.x, q.y, title?8:q.z);
   if (title)
     giri.root.position.set(portrait ? 1.51 : -1.48, 0, portrait ? 6.44 : 6.98);
   else giri.root.position.set(q.giri.x, 0, q.giri.z);
-  giriShadow.position.set(giri.root.position.x, 0.062, giri.root.position.z);
+  giriShadow.position.set(giri.root.position.x, arena?.124:.062, giri.root.position.z);
   giri.root.rotation.y = title ? (portrait ? -0.4 : 0.18) : q.giri.angle;
 
   const turn = (q.won?0:q.angle) - riku.root.rotation.y;
@@ -573,7 +576,7 @@ function draw(dt) {
   }
   riku.body.rotation.x =
     q.inv > 0.94 ? -0.23 * Math.sin((1.24 - q.inv) * 10) : 0;
-  shade.position.set(q.x, 0.061, title?8:q.z);
+  shade.position.set(q.x, arena?.119:.061, title?8:q.z);
   lanternGate.visible=!title&&!lanternClear(q);
   gardenGate.visible=!title&&!q.bridgeCheckpoint;
   seal.visible=!title&&q.bridgeCheckpoint&&!q.relic;
@@ -607,18 +610,19 @@ function draw(dt) {
     r.shadow.visible=f.root.visible=show;
     f.root.rotation.z=falling ? (1-e.fallen/.55)*1.25 : 0;
     if(!show){r.g.visible=false;return;}
-    r.shadow.position.set(e.x, 0.064, e.z);
+    r.shadow.position.set(e.x, arena?.119:.064, e.z);
     poseDino(f, e, time, dt);
     f.root.position.set(e.x, e.flash * 0.89, e.z);
     f.root.rotation.y = Math.atan2(q.x - e.x, q.z - e.z);
     r.g.visible = show && alive && e.phase === "charge";
-    r.g.position.set(e.x, 0, e.z);
+    r.g.position.set(e.x, arena?.024:0, e.z);
     const p=attackProfile(e);
     const scale=p.radius/r.radius;
     r.g.scale.set(scale,1,scale);
     const tail=["tail","rush","shield"].includes(e.pattern);
-    r.floor.material.color.setHex(tail?0xf2a227:0xff4810);
-    r.rim.material.color.setHex(tail?0xffc75f:0xff2626);
+    r.floor.material.color.setHex(tail?0xffb23b:0xd93026);
+    r.floor.material.opacity=arena?.30:.26;
+    r.rim.material.color.setHex(tail?0xffce76:0xff6150);
     r.inner.scale.setScalar(T.MathUtils.clamp(1-e.time/e.wind,0,1));
   });
   dustCloud.forEach((p,i)=>{
@@ -662,9 +666,9 @@ function draw(dt) {
     chase(dt);
   }
   arch.visible = title || q.z > -6.5 || cam.position.z < -5.4;
-  petals(time,q,cam);
+  petals(time,q,cam,arena);
   impact = Math.max(0, impact - dt * 4);
-  illuminate(cam,time,title?{x:0,z:8}:q,title,reduced?0:impact);
+  illuminate(cam,time,title?{x:0,z:8}:q,title,reduced?0:impact,arena);
   present(scene,cam,time,ending?cam.position.distanceTo(riku.root.position):0);
 }
 renderer.info.autoReset=false
@@ -694,7 +698,7 @@ function frame(now) {
   }
  stats.calls=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;stats.quality=levels[quality.tier]
  const e=currentThreat(q)||q.foes.find(e=>e.hp&&canShow(q,e));
- Object.assign(stats.combat,{mode,x:q.x,z:q.z,y:q.y,hp:q.hp,focus:q.focus,action:q.strike?.kind||"",dodge:q.dodge,dodgeCooldown:q.dodgeCooldown,phase:e?.phase||"",wind:e?.time||0,pattern:e?.pattern||"",enemyX:e?.x??0,enemyZ:e?.z??0,enemyHP:e?.hp??0,boss:!!e?.boss,role:e?.role||"",open:!!e&&exposed(e),checkpoint:q.checkpoint,chapter:q.chapter,lanternCheckpoint:q.lanternCheckpoint,relic:q.relic,ward:q.ward,support:q.support,giriX:q.giri.x,giriZ:q.giri.z,bridgeCheckpoint:q.bridgeCheckpoint,waveLeft:wave(q).filter(e=>e.hp).length,grains:q.collected.size,remainingGrains:coins.map(([x,z],i)=>({x,z,i})).filter(c=>!q.collected.has(c.i)),targets:q.foes.filter(e=>e.hp&&enemyActive(q,e)).map(e=>({role:e.role,x:e.x,z:e.z,hp:e.hp,phase:e.phase,wind:e.time,pattern:e.pattern,guarded:guarded(e),open:exposed(e)}))});
+ Object.assign(stats.combat,{mode,arenaCamera:!!follow?.arena,cameraX:cam.position.x,cameraY:cam.position.y,cameraZ:cam.position.z,x:q.x,z:q.z,y:q.y,hp:q.hp,focus:q.focus,action:q.strike?.kind||"",dodge:q.dodge,dodgeCooldown:q.dodgeCooldown,phase:e?.phase||"",wind:e?.time||0,pattern:e?.pattern||"",enemyX:e?.x??0,enemyZ:e?.z??0,enemyHP:e?.hp??0,boss:!!e?.boss,role:e?.role||"",open:!!e&&exposed(e),checkpoint:q.checkpoint,chapter:q.chapter,lanternCheckpoint:q.lanternCheckpoint,relic:q.relic,ward:q.ward,support:q.support,giriX:q.giri.x,giriZ:q.giri.z,bridgeCheckpoint:q.bridgeCheckpoint,waveLeft:wave(q).filter(e=>e.hp).length,grains:q.collected.size,remainingGrains:coins.map(([x,z],i)=>({x,z,i})).filter(c=>!q.collected.has(c.i)),targets:q.foes.filter(e=>e.hp&&enemyActive(q,e)).map(e=>({role:e.role,x:e.x,z:e.z,hp:e.hp,phase:e.phase,wind:e.time,pattern:e.pattern,guarded:guarded(e),open:exposed(e)}))});
  raf=requestAnimationFrame(frame)
 }
 await progress(91)

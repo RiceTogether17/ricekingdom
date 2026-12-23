@@ -273,9 +273,12 @@ export function village(scene) {
   for (const z of [6, -22]) {
     box(g, 0x413634, 0, -1.04, z, 20, 1.88, 22);
     box(g, grass, 0, -0.13, z, 20.1, 0.26, 22);
-    box(g, pavingMat, 0, -0.032, z, 5.15, 0.09, 22);
+    // The shrine has a broad open court rather than a narrow village lane.
+    if(z===6)box(g,pavingMat,0,-.032,z,5.15,.09,22);
+    else box(g,pavingMat,0,-.032,-13.6,5.15,.09,5.2);
     for (let j = 0; j < 245; j++) {
       const x = (rand() - 0.5) * 10;
+      if(z===-22)continue;
       const m = mesh(
         g,
         new T.OctahedronGeometry(1),
@@ -289,6 +292,7 @@ export function village(scene) {
     }
     for (const side of [-1, 1])
       for (let i = 0; i < 33; i++) {
+        if(z===-22&&z-10.66+i*.666<-16.1)continue;
         box(
           g,
           0x565455,
@@ -312,9 +316,9 @@ export function village(scene) {
         );
       }
     for (const s of [-1, 1]) {
-      for (let j = 0; j < 5; j++) lantern(g, s * 3.34, z - 9 + j * 4.5);
+      for (let j=0;j<5;j++) if(z!==-22||z-9+j*4.5>-16)lantern(g,s*3.34,z-9+j*4.5);
       for (let i = 0; i < 3; i++)
-        maple(g, s * (s>0&&z===6&&i>0?14.4+rand():5.7+rand()), z - 10 + i * 8, 0.86 + rand() * 0.27);
+        maple(g, s * (z===-22?15.8+rand():s>0&&z===6&&i>0?14.4+rand():5.7+rand()), z - 10 + i * 8, 0.86 + rand() * 0.27);
       for (let i = 0; i < 4; i++) {
         const x = s * (12.54 + i * 4.81),
           y = i * 0.74;
@@ -399,7 +403,48 @@ export function village(scene) {
   gate(arch, -4.8);
   batch(arch);
   gate(g, -28);
-  tube(g, 0x5d5149, 0, 0.009, -22, 5.49, 0.057, 5.49, 48);
+  // Wide, uncluttered shrine floor. The north-up camera can see the whole
+  // duel from either side without trees, lamp bodies or grass masking tells.
+  const courtMat=new T.MeshStandardMaterial({color:0x514c45,roughness:.91,metalness:.03});
+  box(g,courtMat,0,.012,-21.8,11.9,.035,11.7);
+  const stoneMats=[0x81786c,0x8b8172,0x928679,0x877e71,0x9b8c79].map(color=>new T.MeshStandardMaterial({color,roughness:.92}));
+  // Small tonal variations are intentional, not random geometry noise. Add
+  // subtle wear to all tiles with a shared map, without generating new assets.
+  const worn=weathered("stone");
+  for(const mat of stoneMats){mat.map=worn.map;mat.normalMap=worn.normalMap;mat.normalScale.set(.16,.16);}
+  for(let iz=0;iz<12;iz++)for(let ix=0;ix<12;ix++){
+    const x=-5.5+ix,z=-27.3+iz;
+    box(g,stoneMats[(ix*17+iz*11+ix*iz)%stoneMats.length],x,.035,z,.968,.022,.968);
+  }
+  // A darker medallion and engraved rice crest form a readable battle stage.
+  const disc=new T.MeshStandardMaterial({color:0x706758,map:worn.map,roughness:.93});
+  const rimMat=new T.MeshStandardMaterial({color:0x504940,roughness:.82});
+  const courtSurfaces=new Set([courtMat,disc,rimMat,...stoneMats]);
+  tube(g,rimMat,0,.073,-21.8,4.48,.027,4.48,64);
+  tube(g,disc,0,.094,-21.8,4.15,.013,4.15,64);
+  const shrineLamp=new T.MeshBasicMaterial({color:0xffce86});
+  for(const side of [-1,1]){
+    for(const z of [-25.7,-20.6,-17.3]){
+      const x=side*6.45;
+      box(g,0x5f5b55,x,.15,z,.66,.30,.66);
+      box(g,0x5f5446,x,.46,z,.32,.62,.32);
+      box(g,shrineLamp,x,.77,z,.45,.20,.45);
+      for(const ax of [-1,1])for(const az of [-1,1])box(g,0x694830,x+ax*.23,.77,z+az*.23,.06,.25,.06);
+      box(g,0x363d3a,x,.94,z,.64,.12,.64);
+      mesh(g,new T.ConeGeometry(.48,.24,4),0x41433d,x,1.08,z).rotation.y=Math.PI/4;
+    }
+    // A low stone border means the edge is obvious without obstructing sight.
+    box(g,0x585952,side*5.63,.12,-21.8,.18,.19,11.6);
+    box(g,0x863d2b,side*5.63,.225,-21.8,.20,.045,11.6);
+  }
+  tube(g,0x716c59,-6.1,.035,-20.8,.85,.09,.85,16);
+  tube(g,0xb59b6d,-6.1,.091,-20.8,.75,.02,.75,16);
+  // Sparse gold inlay, deliberately separate from the red damage telegraph.
+  const crestGold=new T.MeshStandardMaterial({color:0xbd9c60,roughness:.65,metalness:.23});
+  for(const side of [-1,0,1]){
+    const stamp=mesh(g,new T.CircleGeometry(1,32),crestGold,side*.76,.105,-21.8+(side?.15:-.22));
+    stamp.rotation.x=-Math.PI/2;stamp.scale.set(.28,.95,1);stamp.rotateZ(-side*.6);
+  }
   for (let i = 0; i < 25; i++)
     box(
       g,
@@ -414,11 +459,11 @@ export function village(scene) {
   for (let i = 0; i < 5; i++) {
     const ring = mesh(
       g,
-      new T.RingGeometry(3.7 + i * 0.37, 3.725 + i * 0.37, 90),
-      0xd89a53,
+      new T.RingGeometry(3.80 + i * 0.19, 3.827 + i * 0.19, 90),
+      0xb89d69,
       0,
-      0.041,
-      -22,
+      .105,
+      -21.8,
     );
     ring.rotation.x = -pi / 2;
   }
@@ -428,8 +473,8 @@ export function village(scene) {
       g,
       gold,
       4.27 * Math.sin(a),
-      0.044,
-      -22 + 4.27 * Math.cos(a),
+      .108,
+      -21.8 + 4.27 * Math.cos(a),
       0.09,
       0.012,
       0.39,
@@ -443,6 +488,7 @@ export function village(scene) {
       for (let i = 0; i < 190; i++) {
         const x = side * (2.92 + rand() * 2.46),
           pz = z + rand() * 22 - 11;
+        if(z===-22&&pz<-16.1)continue;
         const height = 0.21 + rand() * 0.48;
         for (let j = -1; j <= 1; j++) {
           const m = mesh(
@@ -468,6 +514,7 @@ export function village(scene) {
   // Bake contact occlusion into static vertices at the foot of vertical
   // surfaces and under eaves. No full-screen depth pass on mobile.
   for (const o of g.children) {
+    const courtSurface=courtSurfaces.has(o.material);
     if(o.material.isMeshStandardMaterial && o.material!==water && o.material!==pavingMat){
       const {position,normal}=o.geometry.attributes
       const tint=new T.BufferAttribute(new Uint8Array(position.count*3),3,true)
@@ -482,8 +529,8 @@ export function village(scene) {
       o.material.vertexColors=true
     }
     o.castShadow =
-      o.material !== pool && o.material !== paper && o.material !== water;
-    o.receiveShadow = true;
+      !courtSurface && o.material !== pool && o.material !== paper && o.material !== water;
+    o.receiveShadow = !courtSurface;
   }
   // A single point cloud adds drifting fireflies along the banks.
   const dust=new T.InstancedMesh(new T.PlaneGeometry(.21,.21),new T.MeshBasicMaterial({
@@ -506,13 +553,13 @@ export function village(scene) {
   );
   scene.add(petals);
   const p = new T.Object3D();
-  const petalsAt = (t,q,cam) => {
-    lanterns(t,cam)
+  const petalsAt = (t,q,cam,arena=false) => {
+    lanterns(t,cam,arena)
     flowers()
     updateStreet(cam)
     wind(q,t)
-    dust.count=pick(90,230,380)
-    petals.count=pick(54,135,230)
+    dust.count=arena?0:pick(90,230,380)
+    petals.count=arena?0:pick(54,135,230)
     ripple.value=t*pick(1,1.6,2.1)
     water.bumpMap.offset.y=t*.028
     petals.frustumCulled=false
@@ -549,7 +596,7 @@ function streets(scene){
   for(const floors of [1,2]){
     const plots=[]
     for(const x of [-7.66,7.66]) for(const z of floors===1?[11,-15]:[2,-25])
-      plots.push(new T.Matrix4().makeTranslation(x>0&&(z===11||z===2)?15.8:x,0,z))
+      plots.push(new T.Matrix4().makeTranslation(z<=-15?Math.sign(x)*13.2:x>0&&(z===11||z===2)?15.8:x,0,z))
     const near=new T.Group(),far=new T.Group()
     house(near,0,0,floors)
     for(let i=0;i<floors;i++){

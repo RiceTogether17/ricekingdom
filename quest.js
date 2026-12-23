@@ -168,12 +168,14 @@ export function step(q, input, dt, emit) {
   }
   if(q.chapter){
     const g=q.giri,wide=q.bridgeCheckpoint&&q.z>=4.8&&q.z<=9.5;
-    const tx=clamp(q.x+(q.x>1?-1.45:1.45),-3.8,wide?11.8:3.8), tz=q.z+1.65;
+    const arena=q.z<-16.02&&open(q)&&q.foes[1].hp>0;
+    const tx=arena?-6.1:clamp(q.x+(q.x>1?-1.45:1.45),-3.8,wide?11.8:3.8), tz=arena?-20.8:q.z+1.65;
     const dx=tx-g.x,dz=tz-g.z,d=Math.hypot(dx,dz);
     if(d>6){g.x=tx;g.z=tz;}
     else if(d>.25){const v=Math.min(d,dt*5.8);g.x+=dx/d*v;g.z+=dz/d*v;g.walk+=v*2.4;g.angle=Math.atan2(dx,dz);}
     if(g.z < -4.48&&g.z > -11.52)g.x=clamp(g.x,-1.4,1.4);
     if(g.x>4.68)g.z=clamp(g.z,4.8,9.5);
+    if(arena&&d<=.3)g.angle=Math.atan2(q.x-g.x,q.z-g.z);
   }
   let x = input.x || 0, z = input.z || 0;
   const speed = Math.hypot(x, z);
