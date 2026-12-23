@@ -567,6 +567,13 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
       @media (max-aspect-ratio:1/1){#enemy{top:16%;width:min(72vw,330px)}#combatState{top:23%}#tip.danger{bottom:24%;max-width:80%}#actions button{width:clamp(53px,14.8vw,75px)}#actions #storm{width:clamp(60px,16vw,80px)}}
       @media (max-height:420px) and (min-aspect-ratio:1/1){#combatState{top:calc(18% + 37px)}}
       @media (prefers-reduced-motion:reduce){#actions button{transition:none}}
+      #record{font:600 12px system-ui;color:#ffdfa2;line-height:1.35;text-shadow:0 1px 3px #000}
+      #newRun{background:#0e1a28d9;border:1px solid #dfbd70;color:#ffe6b0;padding:.4em .8em;margin:.2em auto;border-radius:6px;font-size:12px}
+      #chapterTrail{position:absolute;top:calc(9% + 28px);left:12px;max-width:50%;color:#fff0ad;text-shadow:0 2px 3px #000;font-weight:700;font-size:12px;pointer-events:none}
+      #actions #support{position:absolute;right:calc(clamp(60px,16vmin,90px) + 8px);bottom:calc(100% + 9px);width:clamp(60px,16vmin,90px);background:radial-gradient(at 50% 12%,#2f9e7c,#103b38);border-color:#83d6b3;color:#fff4c8;font-size:clamp(9px,2.2vmin,13px)}
+      #actions #support:disabled{opacity:.68}
+      @media(max-aspect-ratio:1/1){#newRun{position:fixed;bottom:1vh;left:50%;transform:translateX(-50%)}#record{font-size:11px}#chapterTrail{top:12%;left:10px}#actions #support{right:calc(clamp(60px,16vw,80px) + 8px);width:clamp(60px,16vw,80px)}}
+      @media(max-height:420px) and (min-aspect-ratio:1/1){#record{font-size:10px}#chapterTrail{top:16%;font-size:10px}}
 </style>
   </head>
   <body>
@@ -590,8 +597,9 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
         <small class="chapter">THE LOST BELL</small><button class="primary" id="start">
           Play
         </button>
+        <button id="newRun" hidden>New quest</button><div id="record"></div>
         <p>
-          WASD move · Space jump · J slash (hold to charge) · Shift dodge · Q Rice Storm
+          WASD move · Space jump · J slash (hold to charge) · Shift dodge · Q Rice Storm · E Giri ward
         </p>
       </main>
     </section>
@@ -612,12 +620,12 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
         ><button id="pause" aria-label="Pause">Ⅱ</button>
       </div>
       <div id="enemy" hidden><div id="enemyName"></div><div id="health"></div></div><div id="combatState" hidden></div>
-      <div id="tip" hidden></div>
+      <div id="tip" hidden></div><div id="chapterTrail"></div>
       <button id="talk" hidden>Talk to Giri</button>
       <div id="zone" aria-hidden="true"></div>
       <div id="pad" aria-label="Move"><div id="stick"></div></div>
       <div id="actions">
-        <button id="jump"><b>↑</b>Jump</button><button id="dodge"><b>↝</b>Dodge</button><button id="slash"><b>⚔</b><span id="slashLabel">Slash</span></button><button id="storm" aria-label="Golden Rice Storm"><b>✦</b><span id="stormLabel">Storm 0%</span></button>
+        <button id="jump"><b>↑</b>Jump</button><button id="dodge"><b>↝</b>Dodge</button><button id="slash"><b>⚔</b><span id="slashLabel">Slash</span></button><button id="support" aria-label="Giri bamboo ward"><b>✦</b><span id="supportLabel">Giri ×1</span></button><button id="storm" aria-label="Golden Rice Storm"><b>✦</b><span id="stormLabel">Storm 0%</span></button>
       </div>
     </div>
     <section id="panel" hidden>

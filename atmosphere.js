@@ -261,8 +261,9 @@ export function lighting(scene, renderer) {
       if(m.visible)m.material.uniforms.strength.value=pick(0,.05,.094)*T.MathUtils.smoothstep(d,3,9)*(1+.14*Math.sin(t+i))
     })
     sky.position.copy(cam.position);
+    key.intensity=title?1.9:1.18;
     fire.position.set(pos.x - 2.15, 2.2, pos.z + .8);
-    fire.intensity = (title ? 7.5 : 4.2) + Math.sin(t * 4) * 0.23 + impact * 10;
+    fire.intensity = (title ? 8.5 : 4.2) + Math.sin(t * 4) * 0.23 + Math.min(1,impact) * 7;
     mist.forEach((m, i) => {
       m.visible=i%pick(4,2,1)===0;
       m.position.x = Math.sin(i * 21 + t * 0.133) * 7;

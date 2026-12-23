@@ -1,3 +1,5 @@
+import {soundtrack} from "./soundtrack.js";
+import {readProgress,writeProgress,capture,restore,finish} from "./progress.js";
 import {cinema} from "./cinema.js";
 import {quality,levels,pick,detect,select,adapt,textures} from "./quality.js";
 import { gallery } from "./gallery.js";
@@ -8,7 +10,7 @@ import { lighting, glowMap } from "./atmosphere.js";
 import * as T from "three";
 import { group, tube, mesh, ball, box, pi, gold, dark, batch } from "./models.js";
 import { village } from "./village.js";
-import { create, goal, grainCount, step, coins, open, clamp, attacks, attackProfile, exposed, retry, troopRoles, wave, waveClear, captainClear, currentThreat, guarded, active as enemyActive, canShow } from "./quest.js";
+import { create, goal, grainCount, step, coins, open, clamp, attacks, attackProfile, exposed, retry, troopRoles, wave, waveClear, captainClear, currentThreat, guarded, active as enemyActive, canShow, lanternClear, gardenClear, chapterRoles } from "./quest.js";
 import { followCamera, target, occlusion, fadeFor, LITTLE } from "./camera.js";
 import { touchStick, pressButton, holdButton, CHARGE_MS } from "./controls.js";
 import { templeBell, ENDING } from "./bell.js";
@@ -34,7 +36,7 @@ await progress(62);
 const [bakedRiku,bakedGiri] = await Promise.all([loadRikuSculpt(),loadGiriSculpt()]);
 const riku = hero(scene, false, bakedRiku),
   giri = hero(scene, true, bakedGiri),
-  foes = [dino(scene, false), dino(scene, true), ...troopRoles.map(role=>troopDino(scene,role))];
+  foes = [dino(scene, false), dino(scene, true), ...[...troopRoles,...chapterRoles].map(role=>troopDino(scene,role))];
 giri.root.position.set(2, 0, 6.4);
 giri.root.rotation.y = -0.62;
 giri.root.scale.setScalar(0.86);
@@ -156,6 +158,21 @@ for(const x of [-1.85,1.85]){box(barricade,0x9c3529,x,.64,0,.19,1.28,.22);box(ba
 for(const y of [.48,.88])box(barricade,0x703f30,0,y,0,3.7,.18,.26);
 for(let i=-1;i<=1;i++)box(barricade,0xdeb05b,i*.95,.66,.17,.20,.20,.045).rotation.z=Math.PI/4;
 batch(barricade);
+const lanternGate=group(scene,0,0,10.42);
+for(const x of [-4.5,-2.25,0,2.25,4.5])box(lanternGate,0x9d3b26,x,.65,0,.19,1.3,.21);
+for(const y of [.5,.95])box(lanternGate,0x794531,0,y,0,9.25,.22,.24);
+batch(lanternGate);
+const gardenGate=group(scene,4.9,0,7.15);
+for(const z of [-2.35,0,2.35])box(gardenGate,0x6b4531,0,.6,z,.18,1.2,.19);
+for(const y of [.45,.85])box(gardenGate,0x90563d,0,y,0,.22,.16,4.85);
+batch(gardenGate);
+const seal=group(scene,11.5,.8,7.2);
+tube(seal,0x33665c,0,.05,0,.65,.22,.73,8);
+tube(seal,0xcbab5e,0,.23,0,.48,.15,.63,8);
+const jade=mesh(seal,new T.OctahedronGeometry(.43),new T.MeshStandardMaterial({color:0x54dfaf,emissive:0x1d7754,roughness:.29}),0,.75,0);
+const sealHalo=ring(seal,circle(0x7fedb4,.66),.64,.08);
+sealHalo.position.y=.26;
+const wardFx=ring(scene,circle(0x6cefc8,.72),1.5,.1);
 const sparkMaterial = new T.MeshBasicMaterial({ color: 0xffdf85 });
 const sparks = Array.from({ length: 32 }, () => {
   const m = new T.Object3D();
@@ -180,19 +197,33 @@ function puffAt(pos){
  })
 }
 let seed = 0,
-  ac,
+  ac, score,
   muted = false,
   mode = "title",
-  q = create(),
+  q = create({chapter:true}),
   time = 0,
   previous = performance.now(),
   portrait;
 const keys = new Set(),
   stick = { x: 0, z: 0, id: null };
 let releaseStick = null, clearFade = null, cancelCharge = null;
-let jump = false, slash = false, heavy = false, dodge = false, storm = false;
+let jump = false, slash = false, heavy = false, dodge = false, storm = false, support=false;
+let storage;try{storage=window.localStorage}catch{}
+const progressState=readProgress(storage);
+let lastResult=null;
+function save(){
+  if(q.chapter&&q.lanternCheckpoint&&!q.won){progressState.checkpoint=capture(q);writeProgress(storage,progressState);}
+}
+function refreshTitle(){
+  el("start").textContent=progressState.checkpoint?"Continue":"Play";
+  el("newRun").hidden=!progressState.checkpoint;
+  const r=progressState.record;
+  el("record").textContent=r?("Best run: "+r.grains+"/8 grains · "+(r.relic?"Jade Seal found":"Jade Seal undiscovered")+" · "+r.seconds+"s"):"Explore the village. Find the hidden Jade Seal.";
+}
+refreshTitle();
 let slashKey = null, chargeStart = null;
 function emit(type, pos) {
+  if(["checkpoint","relic","support","coin"].includes(type))save();
   if (type === "hit" || type === "win") impact = reduced ? 0 : 1;
   if(type==="hit"||type==="hurt")hold=pick(.06,.07,.08)
   if(type==="stomp"||type==="hit")puffAt(pos)
@@ -206,10 +237,10 @@ function emit(type, pos) {
     stomp: [72],
     win: [523, 659, 784, 1046, 1318],
     block: [138, 190], dodge: [290, 460], counter: [523, 784],
-    storm: [196, 294, 440, 587, 880], checkpoint: [440, 587, 784],
+    storm: [196, 294, 440, 587, 880], checkpoint: [440, 587, 784], support:[392,587,659], relic:[659,784,988,1318],
   };
   if (ac && !muted)
-    notes[type].forEach((hz, i) => {
+    (notes[type]||[]).forEach((hz, i) => {
       const o = ac.createOscillator(),
         v = ac.createGain(),
         at = ac.currentTime + i * 0.083;
@@ -218,7 +249,7 @@ function emit(type, pos) {
       v.gain.setValueAtTime(0.001, at);
       v.gain.exponentialRampToValueAtTime(0.112, at + 0.012);
       v.gain.exponentialRampToValueAtTime(0.001, at + 0.245);
-      o.connect(v).connect(ac.destination);
+      o.connect(v).connect(score?.bus||ac.destination);
       o.start(at);
       o.stop(at + 0.25);
     });
@@ -239,7 +270,7 @@ function emit(type, pos) {
 }
 // A struck temple bell: a low hum with a few inharmonic partials that fade slowly.
 function toll(){
-  impact=1
+  impact=reduced?0:1
   if(!ac||muted)return
   const at=ac.currentTime
   for(const [ratio,gain,decay] of [[1,.16,3.2],[2,.09,2.4],[2.43,.06,1.9],[3.01,.045,1.5],[4.18,.03,1.1],[5.4,.02,.8]]){
@@ -249,7 +280,7 @@ function toll(){
     v.gain.setValueAtTime(.0001,at)
     v.gain.exponentialRampToValueAtTime(gain,at+.008)
     v.gain.exponentialRampToValueAtTime(.0001,at+decay)
-    o.connect(v).connect(ac.destination)
+    o.connect(v).connect(score?.bus||ac.destination)
     o.start(at)
     o.stop(at+decay+.05)
   }
@@ -285,7 +316,7 @@ addEventListener("resize", () => {
 });
 function resetInput() {
   keys.clear();
-  jump = slash = heavy = dodge = storm = false;
+  jump = slash = heavy = dodge = storm = support = false;
   slashKey = chargeStart = null; cancelCharge?.();
   releaseStick?.();
   clearFade?.();
@@ -303,6 +334,9 @@ el("backCast").onclick = () => {
 function screen(to) {
   resetInput();
   mode = to;
+  if(to==="pause")save();
+  score?.tick(mode,"village",muted);
+  if(to==="title")refreshTitle();
   el("cover").hidden = to !== "title";
   el("hud").hidden = to !== "play";
   el("panel").hidden = to === "title" || to === "play" || to === "cast";
@@ -312,29 +346,33 @@ function screen(to) {
       lost: "Try again",
       won: "The bell rings again!",
     }[to];
-    el("next").textContent = to === "pause" ? "Keep going" : to === "lost" && q.checkpoint ? "Retry guardian" : to==="lost"&&q.bridgeCheckpoint?"Retry captain":"Play again";
+    el("next").textContent = to === "pause" ? "Keep going" : to === "lost" && q.checkpoint ? "Retry guardian" : to==="lost"&&q.bridgeCheckpoint?"Retry captain":to==="lost"&&q.lanternCheckpoint?"Retry village":"Play again";
     el("copy").textContent =
       to === "won"
         ? "Giri and the village are safe. You found " +
           q.collected.size +
-          " of 8 golden grains."
-        : "Tap Slash for a combo. Hold for a heavy cut. Clear the village squad and captain. Jump over stomps, dodge sweeps, and counter when the guard opens.";
+          " of 8 golden grains. "+(q.relic?"You recovered the hidden Jade Seal!":"Return to the Jade Garden for the hidden seal.")+" Time: "+(lastResult?.seconds??0)+"s."
+        : "Tap Slash for a combo. Hold for a heavy cut. Clear the lantern ambush, village squad and captain. Jump over stomps, dodge sweeps, counter when the guard opens. Giri wards one blow; explore the Jade Garden for an extra ward.";
   }
 }
-function begin() {
-  if (!ac && window.AudioContext) ac = new AudioContext();
-  ac?.resume();
+function begin(fresh=false) {
+  if (!ac && (window.AudioContext||window.webkitAudioContext)){try{ac=new (window.AudioContext||window.webkitAudioContext)();score=soundtrack(ac);}catch{ac=null;}}
+  ac?.resume()?.catch(()=>{});
   if (mode !== "pause") {
-    q = mode === "lost" ? retry(q) : create();
+    if(mode==="lost")q=retry(q);
+    else if(mode==="title"&&!fresh&&progressState.checkpoint)q=restore(create({chapter:true}),progressState.checkpoint);
+    else {q=create({chapter:true});progressState.checkpoint=null;writeProgress(storage,progressState);}
+    q.tip=q.z>15?"Lantern path • Jump over stomps. Giri stays close.":"Continue the Lost Bell quest";q.tipTime=3.2;
     follow=null;hold=ending=reveal=impact=0;seen=false;dustCloud.forEach(p=>p.visible=false);
 
     for (const p of sparks) p.visible = false;
   }
   screen("play");
 }
-el("start").onclick = el("next").onclick = begin;
+el("start").onclick=el("next").onclick=()=>begin();
+el("newRun").onclick=()=>{if(confirm("Start a new quest and replace your checkpoint?"))begin(true);};
 el("home").onclick = () => {
-  q = create();
+  save();q = create({chapter:true});
   screen("title");
 };
 el("sound").onclick = () => {
@@ -369,6 +407,7 @@ addEventListener("keydown", (e) => {
   }
   if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyK") { dodge=true; e.preventDefault(); }
   if (e.code === "KeyQ") storm=true;
+  if (e.code === "KeyE") support=true;
   keys.add(e.code);
 });
 addEventListener("keyup", e => {
@@ -382,11 +421,12 @@ el("talk").onclick = () => {
   screen("pause");
   el("title").textContent = "Giri’s tip";
   el("copy").textContent =
-    "Tap Slash repeatedly for a three-cut combo. Hold Slash to charge. Jump over stomps, dodge tail sweeps and counter while the guardian is open. Break the shield dino’s guard with a heavy cut. Clear the squad and captain, then fill the gold Storm meter through hits and evasion.";
+    "Giri can protect you with a bamboo ward (E). Find the secret Jade Seal east of the village for an extra ward. Tap Slash repeatedly for a three-cut combo. Hold Slash to charge. Jump over stomps, dodge tail sweeps and counter while the guardian is open. Break the shield dino’s guard with a heavy cut. Clear the squad and captain, then fill the gold Storm meter through hits and evasion.";
 };
 pressButton(el("jump"), () => (jump = true));
 pressButton(el("dodge"), () => (dodge = true));
 pressButton(el("storm"), () => (storm = true));
+pressButton(el("support"), () => (support = true));
 let touchCharge=null;
 cancelCharge=holdButton(el("slash"), charged => {heavy=charged;slash=!charged;}, held => { touchCharge=held?performance.now():null; });
 releaseStick = touchStick({ zone: el("zone"), pad: el("pad"), knob: el("stick"), stick, frame: el("hud") });
@@ -396,17 +436,17 @@ function update(dt) {
     x: stick.x + held("KeyD", "ArrowRight") - held("KeyA", "ArrowLeft"),
     z: stick.z + held("KeyS", "ArrowDown") - held("KeyW", "ArrowUp"),
     jump,
-    attack: slash, heavy, dodge, storm,
+    attack: slash, heavy, dodge, storm, support,
   };
   while (dt > 0) {
     const h = Math.min(dt, 1 / 90);
     step(q, input, h, emit);
-    input.attack = input.jump = input.heavy = input.dodge = input.storm = false;
+    input.attack = input.jump = input.heavy = input.dodge = input.storm = input.support = false;
     dt -= h;
   }
-  jump = slash = heavy = dodge = storm = false;
+  jump = slash = heavy = dodge = storm = support = false;
   if (q.won || !q.hp) {
-    if(q.won){mode="ending";resetInput();el("hud").hidden=true}
+    if(q.won){lastResult=finish(q,progressState);writeProgress(storage,progressState);mode="ending";resetInput();el("hud").hidden=true}
     else screen("lost");
     return;
   }
@@ -414,7 +454,10 @@ function update(dt) {
     seen=true
     reveal=1
   }
-  el("talk").hidden = Math.hypot(q.x - 2, q.z - 6.4) > 2.7;
+  el("talk").hidden = true;
+  el("support").disabled=q.support<=0||q.ward>0;
+  el("supportLabel").textContent=q.ward>0?"Ward active":"Giri ×"+q.support;
+  el("chapterTrail").textContent=q.relic?"Jade Seal ✓":q.bridgeCheckpoint&&!q.checkpoint?"Optional: Jade Garden (back, then right)":q.lanternCheckpoint?"Lantern Village":"Lantern Path";
   el("life").textContent = "♥".repeat(q.hp);
   el("count").textContent = grainCount(q);
   const waveLeft=wave(q).filter(e=>e.hp).length;
@@ -451,7 +494,7 @@ riku.body.traverse(o=>{if(o.isSkinnedMesh)rikuSkin.add(o.material)})
 let fade=0
 clearFade=()=>{fade=0;for(const m of rikuSkin){m.opacity=1;m.transparent=false}}
 function chase(dt){
-  follow=followCamera(follow,cam,q,dt,{portrait,pick,reveal,ending,impact,time})
+  follow=followCamera(follow,cam,q,dt,{portrait,pick,reveal:reduced?0:reveal,ending,impact:reduced?0:impact,time})
   // If Riku still covers a dino at close range, fade him a little, as action games do.
   cam.updateMatrixWorld()
   const lock=mode==="play"?target(q):null
@@ -465,12 +508,12 @@ function draw(dt) {
     return;
   }
   const title = mode === "title";
-  riku.root.position.set(q.x, q.y, q.z);
+  riku.root.position.set(q.x, q.y, title?8:q.z);
   if (title)
     giri.root.position.set(portrait ? 1.51 : -1.48, 0, portrait ? 6.44 : 6.98);
-  else giri.root.position.set(2, 0, 6.4);
+  else giri.root.position.set(q.giri.x, 0, q.giri.z);
   giriShadow.position.set(giri.root.position.x, 0.062, giri.root.position.z);
-  giri.root.rotation.y = title ? (portrait ? -0.4 : 0.18) : -0.62;
+  giri.root.rotation.y = title ? (portrait ? -0.4 : 0.18) : q.giri.angle;
 
   const turn = (q.won?0:q.angle) - riku.root.rotation.y;
   riku.root.rotation.y = title
@@ -480,7 +523,8 @@ function draw(dt) {
       : riku.root.rotation.y +
         Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 22));
   poseHero(riku, q, time, dt);
-  poseHero(giri, null, time, dt);
+  poseHero(giri, title?null:q.giri, time, dt);
+  if(q.wardFlash&&!title)giri.hands[0].rotation.z=-.85;
   const swing=q.won?0:q.swing
   const action=q.strike?attacks[q.strike.kind]:null;
   const phase=action?T.MathUtils.clamp(q.strike.elapsed/action.duration,0,1):0
@@ -529,7 +573,15 @@ function draw(dt) {
   }
   riku.body.rotation.x =
     q.inv > 0.94 ? -0.23 * Math.sin((1.24 - q.inv) * 10) : 0;
-  shade.position.set(q.x, 0.061, q.z);
+  shade.position.set(q.x, 0.061, title?8:q.z);
+  lanternGate.visible=!title&&!lanternClear(q);
+  gardenGate.visible=!title&&!q.bridgeCheckpoint;
+  seal.visible=!title&&q.bridgeCheckpoint&&!q.relic;
+  jade.rotation.y=reduced?0:time*.9;
+  jade.position.y=.75+(reduced?0:.09*Math.sin(time*2));
+  sealHalo.material.color.setHex(gardenClear(q)?0x7fedb4:0x947b5d);
+  wardFx.visible=!title&&(q.ward>0||q.wardFlash>0);
+  wardFx.position.set(q.x,0,q.z);wardFx.material.opacity=q.ward>0?.72:q.wardFlash*.65;
   shade.material.opacity=.96-.36*Math.min(1,q.y);
   gate.visible = !open(q) && !title;
   barricade.visible=!title&&q.squads&&(q.foes[0].hp||!waveClear(q));
@@ -612,7 +664,7 @@ function draw(dt) {
   arch.visible = title || q.z > -6.5 || cam.position.z < -5.4;
   petals(time,q,cam);
   impact = Math.max(0, impact - dt * 4);
-  illuminate(cam, time, q, title, impact);
+  illuminate(cam,time,title?{x:0,z:8}:q,title,reduced?0:impact);
   present(scene,cam,time,ending?cam.position.distanceTo(riku.root.position):0);
 }
 renderer.info.autoReset=false
@@ -621,6 +673,7 @@ let raf=0
 function frame(now) {
  if(document.hidden)return
  renderer.info.reset()
+  score?.tick(mode,q.z<-17?"shrine":currentThreat(q)?"combat":"village",muted);
   let dt = Math.min(0.088, (now - previous) / 1000);
   previous = now;
   if (mode === "play" || mode === "title" || mode === "cast" || mode==="ending") {
@@ -641,7 +694,7 @@ function frame(now) {
   }
  stats.calls=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;stats.quality=levels[quality.tier]
  const e=currentThreat(q)||q.foes.find(e=>e.hp&&canShow(q,e));
- Object.assign(stats.combat,{mode,x:q.x,z:q.z,y:q.y,hp:q.hp,focus:q.focus,action:q.strike?.kind||"",dodge:q.dodge,dodgeCooldown:q.dodgeCooldown,phase:e?.phase||"",wind:e?.time||0,pattern:e?.pattern||"",enemyX:e?.x??0,enemyZ:e?.z??0,enemyHP:e?.hp??0,boss:!!e?.boss,role:e?.role||"",open:!!e&&exposed(e),checkpoint:q.checkpoint,bridgeCheckpoint:q.bridgeCheckpoint,waveLeft:wave(q).filter(e=>e.hp).length,grains:q.collected.size,remainingGrains:coins.map(([x,z],i)=>({x,z,i})).filter(c=>!q.collected.has(c.i)),targets:q.foes.filter(e=>e.hp&&enemyActive(q,e)).map(e=>({role:e.role,x:e.x,z:e.z,hp:e.hp,phase:e.phase,wind:e.time,pattern:e.pattern,guarded:guarded(e),open:exposed(e)}))});
+ Object.assign(stats.combat,{mode,x:q.x,z:q.z,y:q.y,hp:q.hp,focus:q.focus,action:q.strike?.kind||"",dodge:q.dodge,dodgeCooldown:q.dodgeCooldown,phase:e?.phase||"",wind:e?.time||0,pattern:e?.pattern||"",enemyX:e?.x??0,enemyZ:e?.z??0,enemyHP:e?.hp??0,boss:!!e?.boss,role:e?.role||"",open:!!e&&exposed(e),checkpoint:q.checkpoint,chapter:q.chapter,lanternCheckpoint:q.lanternCheckpoint,relic:q.relic,ward:q.ward,support:q.support,giriX:q.giri.x,giriZ:q.giri.z,bridgeCheckpoint:q.bridgeCheckpoint,waveLeft:wave(q).filter(e=>e.hp).length,grains:q.collected.size,remainingGrains:coins.map(([x,z],i)=>({x,z,i})).filter(c=>!q.collected.has(c.i)),targets:q.foes.filter(e=>e.hp&&enemyActive(q,e)).map(e=>({role:e.role,x:e.x,z:e.z,hp:e.hp,phase:e.phase,wind:e.time,pattern:e.pattern,guarded:guarded(e),open:exposed(e)}))});
  raf=requestAnimationFrame(frame)
 }
 await progress(91)

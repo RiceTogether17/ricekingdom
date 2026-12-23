@@ -43,8 +43,8 @@ export function arenaWeight(q) {
 export function target(q) {
   const big = arenaWeight(q);
   if (big > 0) return { foe: q.foes[1], size: BIG, weight: big, big: true };
-  const threat=q.squads&&!q.foes[0].hp?currentThreat(q):null;
-  if(threat&&!threat.boss){
+  const threat=q.squads&&(q.chapter||!q.foes[0].hp)?currentThreat(q):null;
+  if(threat&&!threat.boss&&threat.role!=="little"){
     const gap=Math.hypot(q.x-threat.x,q.z-threat.z);
     const w=smoothstep(-gap,-8,-3.6);
     if(w>0)return{foe:threat,size:threat.role==="captain"?{top:1.95,half:.9}:LITTLE,weight:w,big:false,crowd:threat.role!=="captain",captain:threat.role==="captain"};
@@ -97,12 +97,13 @@ export function followCamera(f, cam, q, dt, o) {
   f.yaw = damp(f.yaw, yaw * f.lock, 4, dt);
   // Swing out to whichever side has room in the lane. Keep the current side
   // unless it runs out of room, so the camera does not flip back and forth.
-  const room = (side) => LANE - Math.abs(q.x + Math.sin(f.yaw + swing * side) * back);
+  const lane=q.chapter&&q.x>4.4?12.1:LANE;
+  const room = (side) => lane - Math.abs(q.x + Math.sin(f.yaw + swing * side) * back);
   if (room(f.side) < 0.3 && room(-f.side) > room(f.side) + 0.6) f.side = -f.side;
   f.sideEase = damp(f.sideEase ?? f.side, f.side, 3, dt);
   const angle = f.yaw + swing * f.sideEase;
   const target3 = new T.Vector3(
-    clamp(q.x + Math.sin(angle) * back, -LANE, LANE),
+    clamp(q.x + Math.sin(angle) * back, -LANE, lane),
     height,
     q.z + Math.cos(angle) * back,
   );

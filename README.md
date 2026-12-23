@@ -1,6 +1,6 @@
 # Rice Kingdom • The Lost Bell
 
-A short third-person 3D adventure starring Riku and Giri. Find five of eight golden grains, defeat the little dinosaur, clear a four-dino village squad, cross the bridge and defeat its captain, then challenge the two-phase shrine guardian. Walk up to the bell after defeating the guardian. Collect all eight grains for an extra challenge.
+A third-person 3D action adventure starring Riku and Giri. Clear the lantern ambush, enter the village, collect five of eight golden grains, defeat the little dino and four-member village squad, cross the bridge, defeat the captain and challenge the two-phase shrine guardian. Before crossing the bridge, explore the now-open Jade Garden east of the village (back towards the lantern checkpoint) to battle two sentries and claim the optional Jade Seal. Walk up to the bell after defeating the guardian. Collect all eight grains and recover the seal for a complete run.
 
 ## Run
 
@@ -17,13 +17,14 @@ Run `npm run build` to create a self-contained `dist/index.html`. Open the built
 | Sword attack / combo | J or X (tap; hold to charge) | Slash (tap; hold to charge) |
 | Dodge | Shift or K | Dodge |
 | Golden Rice Storm | Q when full | Storm when full |
+| Giri’s bamboo ward | E when available | Giri |
 | Pause or resume | Escape | Pause or Keep going |
 
-On a phone or tablet, the move pad comes to your thumb wherever it lands in the lower left, so young players do not need to find it first. Move close to Giri to see his tip button. Tap Slash to chain three distinct cuts, or hold it for a stronger overhead cut. The blade deals damage only during the visible strike; near enemies the swing aims towards them. Dodge away or towards the side with Shift/K or the touch button. Jump over a stomp, dodge a tail sweep, and counter while the shrine guardian is exposed. Hits and good evasions charge Golden Rice Storm. A checkpoint before the shrine restores hearts and preserves collected grains during a guardian retry. The counter shows progress towards 5 until the gate opens. Then it shows all 8 grains as a bonus goal. The game pauses when the window loses focus.
+On a phone or tablet, the move pad comes to your thumb wherever it lands in the lower left, so young players do not need to find it first. Giri follows Riku. His limited bamboo ward protects against one blow for four seconds; the Jade Seal grants an extra use. Tap Slash to chain three distinct cuts, or hold it for a stronger overhead cut. The blade deals damage only during the visible strike; near enemies the swing aims towards them. Dodge away or towards the side with Shift/K or the touch button. Jump over a stomp, dodge a tail sweep, and counter while the shrine guardian is exposed. Hits and good evasions charge Golden Rice Storm. A checkpoint before the shrine restores hearts and preserves collected grains during a guardian retry. The counter shows progress towards 5 until the gate opens. Then it shows all 8 grains as a bonus goal. The game pauses when the window loses focus.
 
 ## Combat design
 
-The opening enemy teaches light combos. The guardian blocks ordinary attacks except after a missed attack or a charged cut that breaks its recovering guard; its second phase alternates earth stomps and tail sweeps. A full Storm meter enables one dramatic area strike. Combat is deterministic and frame-rate independent. Tests cover blade contact timing, combo buffering, dodges, charged attacks, meter spending, checkpoint retries, rejected blind attack spam, and no-damage playthroughs at four simulation rates. The village squad has a scout pair, a rushing dino and a shield-bearing defender. Troops fan out, warn one at a time, react to a blade hit, and can be caught together in sweeping cuts and Storm. The bridge captain has a guarded duel of its own. Both battles must be cleared before the shrine gate opens. Low-cost batched miniature enemy rigs preserve the original two dino models, Riku and Giri. This is the tactical combat chapter, before the expanded branching campaign.
+The opening enemy teaches light combos. The guardian blocks ordinary attacks except after a missed attack or a charged cut that breaks its recovering guard; its second phase alternates earth stomps and tail sweeps. A full Storm meter enables one dramatic area strike. Combat is deterministic and frame-rate independent. Tests cover blade contact timing, combo buffering, dodges, charged attacks, meter spending, checkpoint retries, rejected blind attack spam, and no-damage playthroughs at four simulation rates. The village squad has a scout pair, a rushing dino and a shield-bearing defender. Troops fan out, warn one at a time, react to a blade hit, and can be caught together in sweeping cuts and Storm. The bridge captain has a guarded duel of its own. Both battles must be cleared before the shrine gate opens. Low-cost batched miniature enemy rigs preserve the original two dino models, Riku and Giri. The extended chapter includes a lantern ambush and optional Jade Garden. Defeat its sentries to claim the seal, an extra ward and a heart. Both paths can reach the bell. Each checkpoint, discovery, and ward use is tracked locally.
 
 ## Graphics
 
@@ -43,7 +44,7 @@ Auto starts from device capabilities and adjusts resolution and quality with sus
 
 `npm test` runs the quest, camera, touch control, bell and model tests in Node without a browser.
 
-This first playable chapter has a smooth follow camera with a wider view at the big dino, one short route, two encounters and a replay screen. Bridge and shrine checkpoints survive retries within the current session; a fresh run resets the village. The scenery, dinos and animation poses are procedural; Riku and Giri use reference-derived textured 3D meshes. There are no accounts, analytics or remote saves.
+This chapter has a smooth follow camera, distinct squad and duel shots, a branching exploration route and a replay screen with a best discovery record. The lantern, bridge and shrine checkpoints survive retries and browser reloads when localStorage is available. New quest resets current progress only after confirmation; the best record remains. Soundtrack.js creates a quiet offline score with village, battle and shrine motifs. No session information leaves the device. The scenery, dinos and animation poses are procedural; Riku and Giri use reference-derived textured 3D meshes. There are no accounts, analytics or remote saves.
 
 ## Characters
 
