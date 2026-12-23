@@ -78,12 +78,12 @@ export function festival(scene){
       blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}),lights.length)
   scene.add(...parts,glow)
   const pose=new T.Object3D()
-  return (t,cam)=>{
-    for(const line of lines)line.mesh.visible=ropeShown(line.z,cam.position)
+  return (t,cam,arena=false)=>{
+    for(const line of lines)line.mesh.visible=!arena&&ropeShown(line.z,cam.position)
     let n=0
     for(const {anchor,size,z} of lights){
       const d=cam.position.z-z
-      if(d>pick(26,36,54)||!ropeShown(z,cam.position)) continue
+      if(arena||d>pick(26,36,54)||!ropeShown(z,cam.position)) continue
       pose.rotation.z=.085*Math.sin(t*1.6+anchor.x+z)
       pose.position.copy(anchor)
       pose.position.x+=.4*size*Math.sin(pose.rotation.z)
@@ -159,7 +159,7 @@ export function lilies(scene){
     const j=Math.floor(i/2),s=j%2?1:-1
     const h=.33+.36*Math.pow(Math.sin(j*27),2)
     const z=(j%4<2?-4:-32)+((j*7.314)%20)
-    pose.position.set(s*(2.96+.76*Math.sin(j*11)**2),h*.48,z)
+    pose.position.set(s*(z<-16.1?6.9+.32*Math.sin(j*11)**2:2.96+.76*Math.sin(j*11)**2),h*.48,z)
     pose.scale.set(h,h,1)
     pose.rotation.y=j*6.14+(i%2)*pi/2
     pose.updateMatrix()

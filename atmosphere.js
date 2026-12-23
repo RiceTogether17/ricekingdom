@@ -248,7 +248,7 @@ export function lighting(scene, renderer) {
   }
   const fire = new T.PointLight(0xff993b, 4, 5, 1.6);
   scene.add(fire);
-  return (cam, t, pos, title, impact) => {
+  return (cam, t, pos, title, impact, arena=false) => {
     const next=pick(512,1024,2048)
     if(moon.shadow.mapSize.x!==next){
       moon.shadow.map?.dispose();moon.shadow.map=null;moon.shadow.mapSize.set(next,next)
@@ -257,15 +257,18 @@ export function lighting(scene, renderer) {
     if(next!==lastEnvSize){setSky();lastEnvSize=next}
     shafts.forEach((m,i)=>{
       const d=cam.position.z-m.position.z
-      m.visible=i<pick(0,9,9)&&d>3&&d<32&&(i%2===0||pick(false,false,true))
+      m.visible=!arena&&i<pick(0,9,9)&&d>3&&d<32&&(i%2===0||pick(false,false,true))
       if(m.visible)m.material.uniforms.strength.value=pick(0,.05,.094)*T.MathUtils.smoothstep(d,3,9)*(1+.14*Math.sin(t+i))
     })
     sky.position.copy(cam.position);
-    key.intensity=title?1.9:1.18;
+    key.intensity=arena?2.1:title?1.9:1.18;
+    key.color.setHex(arena?0xffe8cb:0xffbc77);
+    moon.intensity=arena?3.5:5.1;
+    scene.fog.density=arena?.017:.039;
     fire.position.set(pos.x - 2.15, 2.2, pos.z + .8);
-    fire.intensity = (title ? 8.5 : 4.2) + Math.sin(t * 4) * 0.23 + Math.min(1,impact) * 7;
+    fire.intensity = arena?2.2:(title ? 8.5 : 4.2) + Math.sin(t * 4) * 0.23 + Math.min(1,impact) * 7;
     mist.forEach((m, i) => {
-      m.visible=i%pick(4,2,1)===0;
+      m.visible=!arena&&i%pick(4,2,1)===0;
       m.position.x = Math.sin(i * 21 + t * 0.133) * 7;
       m.material.opacity =
         0.155 * T.MathUtils.smoothstep(cam.position.z - m.position.z, 6, 15);

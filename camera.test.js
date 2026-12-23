@@ -201,3 +201,44 @@ test("captain overhead two-shot avoids hiding the duel behind Riku",()=>{
     assert.ok(cover<.7,screen.name+" captain remains readable: "+cover);
   }
 });
+
+test("guardian frame includes both fighters at all directions, arena edges, jumps and rotations",()=>{
+  for(const screen of [...screens,{name:"narrow phone",aspect:320/740,portrait:true}]){
+    const q=create({chapter:true});q.foes.forEach((e,i)=>{if(i!==1)e.hp=0;});q.collected=new Set([0,1,2,3,4]);
+    const boss=q.foes[1];boss.phase="charge";boss.pattern="quake";
+    const cam=new T.PerspectiveCamera(screen.portrait?56:46,screen.aspect,.1,145);
+    let f=null;
+    for(const [bx,bz] of [[0,-22],[-3.8,-18],[3.8,-25.5],[0,-25.9]]){
+      boss.x=bx;boss.z=bz;
+      for(const gap of [1.94,3.5,6.5])for(let i=0;i<16;i++){
+        const a=i*Math.PI/8;
+        q.x=Math.max(-4.68,Math.min(4.68,bx+gap*Math.sin(a)));
+        q.z=Math.max(-27,Math.min(-16.12,bz+gap*Math.cos(a)));
+        if(Math.hypot(q.x-bx,q.z-bz)<1.9)continue;
+        q.y=i%3===0?1.25:0;
+        f=followCamera(f,cam,q,1/60,options(screen.portrait));
+        cam.updateMatrixWorld();
+        const b=screenBox(cam,boss.x,boss.z,BIG);
+        const player=screenBox(cam,q.x,q.z,{...RIKU,top:RIKU.top+q.y});
+        assert.ok(f.arena,screen.name+" guardian selects dedicated camera");
+        assert.ok(b[0]>=-.86&&b[2]<=.86&&b[1]>=-.69&&b[3]<=.69,screen.name+" boss in safe area "+b);
+        // The true feet are higher during a jump; this conservative ground box
+        // may be a little lower than the actual player.
+        assert.ok(player[0]>=-.9&&player[2]<=.9&&player[1]>=-.83&&player[3]<=.70,screen.name+" Riku in safe area "+player);
+      }
+    }
+  }
+});
+test("the guardian camera stays high and north-up when the player circles",()=>{
+  const q=create({chapter:true});q.foes.forEach((e,i)=>{if(i!==1)e.hp=0;});q.collected=new Set([0,1,2,3,4]);
+  const cam=new T.PerspectiveCamera(46,2.16,.1,145);
+  let state=null;
+  for(let i=0;i<240;i++){
+    const a=i*Math.PI/120;q.x=Math.sin(a)*2.35;q.z=-22+Math.cos(a)*2.35;
+    state=followCamera(state,cam,q,1/60,options(false));cam.updateMatrixWorld();
+    const dir=new T.Vector3();cam.getWorldDirection(dir);
+    assert.ok(Math.abs(dir.x)<1e-6&&dir.y<-.8&&dir.z<-.35);
+    const covered=occlusion(cam,q,q.foes[1],BIG);
+    assert.ok(covered<.5,"guardian hidden at angle "+a+" coverage "+covered);
+  }
+});

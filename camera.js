@@ -1,5 +1,5 @@
 import * as T from "three";
-import { clamp, open, currentThreat } from "./quest.js";
+import { clamp, open, currentThreat, attackProfile } from "./quest.js";
 
 // The follow camera, built the way third-person action games frame a hero.
 //
@@ -34,9 +34,10 @@ export function duelWeight(q) {
 }
 
 // 1 while the shrine guardian is alive and Riku is on the far side of the gate.
+export const inGuardianArena=q=>q.foes[1].hp>0&&open(q)&&q.z<-16.02;
 export function arenaWeight(q) {
   const boss = q.foes[1];
-  return boss.hp && open(q) ? smoothstep(-q.z, 13.5, 17.5) : 0;
+  return boss.hp && open(q) ? smoothstep(-q.z, 15.9, 16.12) : 0;
 }
 
 // The foe the camera frames, with how strongly, or null.
@@ -67,7 +68,67 @@ const SHOTS = {
 
 // o: { portrait, pick(low, mid, high), reveal, ending, impact, time }
 // f: the state returned by the previous call, or null on the first frame.
+// The shrine is a dedicated, north-up tactical camera, not an over-the-shoulder
+// shot. The camera looks steeply down and fits actual body bounds as both
+// fighters circle. No steering-dependent orbital swing and no scenery crossing
+// between the camera and the combat floor.
+export function guardianCamera(f,cam,q,dt,o){
+  const foe=q.foes[1], tall=o.portrait, aim=new T.Vector3(
+    clamp((q.x+foe.x)*.5,-LANE,LANE),.72,
+    (q.z+foe.z)*.5-.14
+  );
+  // A conservative framing area leaves the top HUD and bottom action row clear.
+  const vertical=Math.tan(T.MathUtils.degToRad(cam.fov*.5)), horizontal=vertical*cam.aspect;
+  const up=new T.Vector3(0,.572,-.82),back=new T.Vector3(0,.82,.572).normalize();
+  const points=[];
+  const addBody=(x,z,y,size)=>{
+    for(const dx of [-size.half,size.half])for(const dz of [-size.half,size.half])
+      for(const h of [y,y+size.top])points.push(new T.Vector3(x+dx,h,z+dz));
+  };
+  addBody(q.x,q.z,q.y,RIKU);addBody(foe.x,foe.z,0,BIG);
+  // In landscape show the whole incoming shockwave; portrait keeps the fighters
+  // large enough to read and the near edge of the ring in view.
+  const radius=foe.phase==="charge"?attackProfile(foe).radius:3.0;
+  const ringPoints=[];
+  if(!tall){
+    // The full horizontal attack width and the approaching edge matter.
+    // Do not zoom the entire stage away to show the far edge behind the boss.
+    ringPoints.push(new T.Vector3(foe.x-radius,0,foe.z),new T.Vector3(foe.x+radius,0,foe.z));
+    const len=Math.max(.01,Math.hypot(q.x-foe.x,q.z-foe.z));
+    ringPoints.push(new T.Vector3(foe.x+(q.x-foe.x)/len*radius,0,foe.z+(q.z-foe.z)/len*radius));
+  }
+  const fit=(center)=>{
+    let d=tall?8.5:6.9;
+    for(const p of points){
+      const v=p.clone().sub(center),depth=v.dot(back);
+      d=Math.max(d,depth+Math.abs(v.x)/(horizontal*.84),depth+Math.abs(v.dot(up))/(vertical*.60));
+    }
+    let ringFit=d;
+    for(const p of ringPoints){
+      const v=p.clone().sub(center),depth=v.dot(back);
+      ringFit=Math.max(ringFit,depth+Math.abs(v.x)/(horizontal*.92),depth+Math.abs(v.dot(up))/(vertical*.88));
+    }
+    // Keep the two fighters large, not a tiny overhead minimap. The warning
+    // circle can extend beyond the edge, but the fighters never do.
+    return Math.max(d,Math.min(ringFit,d+1.15));
+  };
+  if(!f?.arena){
+    f={arena:true,aim:aim.clone(),distance:fit(aim),x:q.x,z:q.z,vx:0,vz:0,lock:1,big:1,side:1,yaw:0};
+  }else{
+    f.aim.lerp(aim,1-Math.exp(-dt*12));
+    // Expand immediately if a dash/jump/rotation would crop a fighter; zoom
+    // back in gradually. Fit the damped aim, not just the target position.
+    const needed=fit(f.aim);
+    f.distance=Math.max(needed,damp(f.distance,needed,3,dt));
+    f.x=q.x;f.z=q.z;
+  }
+  cam.position.copy(f.aim).addScaledVector(back,f.distance);
+  cam.lookAt(f.aim);
+  return f;
+}
 export function followCamera(f, cam, q, dt, o) {
+  if(inGuardianArena(q)&&!o.ending)return guardianCamera(f,cam,q,dt,o);
+  if(f?.arena)f=null;
   const portrait = o.portrait;
   const lock = target(q);
   if (!f) f = { x: q.x, z: q.z, vx: 0, vz: 0, lock: lock?.weight ?? 0, big: lock?.big ? 1 : 0, side: q.x > 0.4 ? -1 : 1, yaw: 0 };
