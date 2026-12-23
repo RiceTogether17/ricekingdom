@@ -314,7 +314,7 @@ export function village(scene) {
     for (const s of [-1, 1]) {
       for (let j = 0; j < 5; j++) lantern(g, s * 3.34, z - 9 + j * 4.5);
       for (let i = 0; i < 3; i++)
-        maple(g, s * (5.7 + rand()), z - 10 + i * 8, 0.86 + rand() * 0.27);
+        maple(g, s * (s>0&&z===6&&i>0?14.4+rand():5.7+rand()), z - 10 + i * 8, 0.86 + rand() * 0.27);
       for (let i = 0; i < 4; i++) {
         const x = s * (12.54 + i * 4.81),
           y = i * 0.74;
@@ -334,6 +334,31 @@ export function village(scene) {
           );
       }
     }
+  }
+  // Lantern approach and the hidden Jade Garden: real walkable surfaces.
+  box(g,0x413634,0,-1.04,21.5,12,1.88,9);
+  box(g,grass,0,-.13,21.5,12.1,.26,9);
+  box(g,pavingMat,0,-.032,21.5,5.7,.09,9);
+  for(const side of [-1,1]){
+    for(const z of [18.2,22.7,25.2])lantern(g,side*3.34,z);
+    maple(g,side*5.25,21.8,.82);
+    for(let i=0;i<12;i++)box(g,0x625648,side*2.9,.025,17.3+i*.68,.27,.16,.62);
+  }
+  // Low fence marks the trailhead without a huge overhead beam in the phone camera.
+  for(const x of [-4.4,-2.2,0,2.2,4.4])box(g,wood,x,.45,24.75,.16,.9,.16);
+  box(g,red,0,.62,24.75,9.1,.16,.19);
+  // Raised stone courtyard joins the existing island without crossing water.
+  box(g,0x413634,8.65,-.85,7.15,8.2,1.6,5.8);
+  box(g,pavingMat,8.65,-.025,7.15,8.2,.09,5.8);
+  for(const z of [4.45,9.85]){
+    box(g,0x6f6855,8.65,.17,z,8.1,.34,.24);
+    for(const x of z>9?[12.58]:[6,9.1,12.35])lantern(g,x,z);
+  }
+  box(g,0x6f6855,12.68,.22,7.15,.28,.44,5.6);
+  for(let i=0;i<5;i++){
+    const x=6.0+i*1.4;
+    const stone=mesh(g,new T.RingGeometry(.52,.57,24),0xd4ab75,x,.033,7.2);
+    stone.rotation.x=-pi/2;
   }
   const updateStreet=streets(scene)
   for(const x of [-12,15,-21]){
@@ -524,7 +549,7 @@ function streets(scene){
   for(const floors of [1,2]){
     const plots=[]
     for(const x of [-7.66,7.66]) for(const z of floors===1?[11,-15]:[2,-25])
-      plots.push(new T.Matrix4().makeTranslation(x,0,z))
+      plots.push(new T.Matrix4().makeTranslation(x>0&&(z===11||z===2)?15.8:x,0,z))
     const near=new T.Group(),far=new T.Group()
     house(near,0,0,floors)
     for(let i=0;i<floors;i++){

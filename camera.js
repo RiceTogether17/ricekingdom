@@ -1,5 +1,5 @@
 import * as T from "three";
-import { clamp, open } from "./quest.js";
+import { clamp, open, currentThreat } from "./quest.js";
 
 // The follow camera, built the way third-person action games frame a hero.
 //
@@ -43,6 +43,12 @@ export function arenaWeight(q) {
 export function target(q) {
   const big = arenaWeight(q);
   if (big > 0) return { foe: q.foes[1], size: BIG, weight: big, big: true };
+  const threat=q.squads&&(q.chapter||!q.foes[0].hp)?currentThreat(q):null;
+  if(threat&&!threat.boss&&threat.role!=="little"){
+    const gap=Math.hypot(q.x-threat.x,q.z-threat.z);
+    const w=smoothstep(-gap,-8,-3.6);
+    if(w>0)return{foe:threat,size:threat.role==="captain"?{top:1.95,half:.9}:LITTLE,weight:w,big:false,crowd:threat.role!=="captain",captain:threat.role==="captain"};
+  }
   const little = duelWeight(q);
   if (little > 0) return { foe: q.foes[0], size: LITTLE, weight: little, big: false };
   return null;
@@ -55,6 +61,8 @@ const SHOTS = {
   explore: { land: [7.2, 3.0, 0.2, 2.8], tall: [9.0, 4.1, 0.11, 2.4] },
   little: { land: [4.8, 3.3, 1.05, 0], tall: [4.6, 8.0, 0.7, 0] },
   big: { land: [8.4, 3.7, 0.52, 0], tall: [11.8, 5.4, 0.3, 0] },
+  captain: {land:[6.4,5.9,.92,0],tall:[8.0,8.2,.55,0]},
+  crowd: { land: [8.7, 5.1, .25, 0], tall: [10.8, 7.4, .18, 0] },
 };
 
 // o: { portrait, pick(low, mid, high), reveal, ending, impact, time }
@@ -76,7 +84,8 @@ export function followCamera(f, cam, q, dt, o) {
     fight = (f.big > 0.5 ? pickShot("big") : pickShot("little")).map((v, i) =>
       lerp(pickShot("little")[i], pickShot("big")[i], f.big),
     );
-  const shot = explore.map((v, i) => lerp(v, fight[i], f.lock));
+  const combatShot=lock?.crowd?pickShot("crowd"):lock?.captain?pickShot("captain"):fight;
+  const shot = explore.map((v, i) => lerp(v, combatShot[i], f.lock));
   const [baseBack, height, swing, ahead] = shot;
   // Back off as the foe moves away, so Riku and the foe both stay in frame.
   const gap = lock ? Math.hypot(q.x - lock.foe.x, q.z - lock.foe.z) : 0;
@@ -88,12 +97,13 @@ export function followCamera(f, cam, q, dt, o) {
   f.yaw = damp(f.yaw, yaw * f.lock, 4, dt);
   // Swing out to whichever side has room in the lane. Keep the current side
   // unless it runs out of room, so the camera does not flip back and forth.
-  const room = (side) => LANE - Math.abs(q.x + Math.sin(f.yaw + swing * side) * back);
+  const lane=q.chapter&&q.x>4.4?12.1:LANE;
+  const room = (side) => lane - Math.abs(q.x + Math.sin(f.yaw + swing * side) * back);
   if (room(f.side) < 0.3 && room(-f.side) > room(f.side) + 0.6) f.side = -f.side;
   f.sideEase = damp(f.sideEase ?? f.side, f.side, 3, dt);
   const angle = f.yaw + swing * f.sideEase;
   const target3 = new T.Vector3(
-    clamp(q.x + Math.sin(angle) * back, -LANE, LANE),
+    clamp(q.x + Math.sin(angle) * back, -LANE, lane),
     height,
     q.z + Math.cos(angle) * back,
   );

@@ -1,7 +1,7 @@
 import {pick} from "./quality.js";
 import {relief} from "./atmosphere.js"
 import * as T from "three";
-import { ball, group, box, batch, texture, pi, rand, mesh } from "./models.js";
+import { ball, group, box, batch, texture, pi, rand, mesh, tube } from "./models.js";
 import {
   sculpt,
   line,
@@ -416,7 +416,7 @@ export function poseDino(f, e, t, dt) {
   f.body.position.y =
     0.027 * Math.sin(t * 3) + 0.065 * Math.abs(step) - 0.088 * wind;
   f.body.rotation.x = 0.06 * wind + e.flash * 0.65;
-  f.head.rotation.x = -0.25 * wind + 0.035 * Math.sin(t * 3 + 0.34);
+  f.head.rotation.x = (e.pattern==="rush"||e.pattern==="shield"?-.43:-.25)*wind + .035*Math.sin(t*3+.34);
   f.jaw.rotation.x =
     0.033 + 0.046 * (1 + Math.sin(t * 3)) + 0.34 * wind + 0.42 * e.flash;
   f.tail.rotation.y = e.pattern === "tail" && charging ? -1.1 * wind : e.pattern === "tail" && e.phase === "recover" ? 1.5 * Math.min(1,e.time*2) : 0.47 * Math.sin(t * 2.82);
@@ -429,4 +429,59 @@ export function poseDino(f, e, t, dt) {
       (f.boss ? 0.166 : 0.19) *
       (1 - 0.9 * Math.pow(Math.max(0, Math.cos(1.65 * t + 0.8)), 100));
   }
+}
+
+// Squad actors use compact, batched meshes with the same rounded dino
+// silhouette as the original. Strong silhouettes distinguish tactical roles
+// without adding another large downloaded model for every enemy.
+export function troopDino(scene, role) {
+  const root=group(scene),body=group(root),chest=group(body),
+    head=group(body,0,1.16,0),jaw=group(head,0,-.03,.30),
+    tail=group(body,0,.56,-.43),feet=[],arms=[],eyes=[];
+  const palette={scout:0x339e95,shield:0x67894a,runner:0xdea259,captain:0x8661ac};
+  const skin=palette[role]||palette.scout, belly=0xffe0a2, horn=0xf9c763, dark=0x272739;
+  ball(chest,skin,0,.72,0,.58,.67,.51);
+  ball(chest,belly,0,.66,.39,.43,.46,.22);
+  for(let i=0;i<3;i++)ball(chest,0xb98455,0,.45+i*.13,.57-i*.015,.28,.014,.022);
+  ball(head,skin,0,.07,.22,.61,.47,.54);
+  ball(head,skin,0,-.10,.60,.51,.26,.37);
+  ball(jaw,belly,0,-.15,.20,.47,.15,.37);
+  ball(jaw,dark,0,-.05,.27,.40,.04,.32);
+  for(const sign of [-1,1]){
+    ball(head,belly,.34*sign,.14,.55,.23,.25,.13);
+    const eye=ball(head,dark,.34*sign,.14,.65,.157,.19,.065);
+    eyes.push(eye);ball(head,0xffffff,.29*sign,.20,.70,.047,.047,.026);
+    ball(head,0x8b4b55,.19*sign,-.07,.91,.041,.032,.02);
+    const arm=group(body,sign*.48,.94,0);
+    ball(arm,skin,sign*.09,-.16,.14,.16,.26,.16);arms.push(arm);
+    const foot=group(root,.31*sign,.177,0);
+    ball(foot,skin,0,.12,.10,.25,.20,.31);
+    for(let i=-1;i<=1;i++)ball(foot,belly,i*.11,-.03,.33,.05,.05,.08);
+    batch(foot);feet.push(foot);
+  }
+  for(let i=0;i<3;i++){
+    const crest=mesh(head,new T.ConeGeometry(.145,.32,7),horn,0,.49,.05-i*.2);
+    crest.rotation.x=-.27;
+  }
+  ball(tail,skin,0,-.04,-.27,.25,.22,.48);
+  ball(tail,skin,0,.04,-.65,.17,.15,.31);
+  for(let i=0;i<3;i++){const m=mesh(tail,new T.ConeGeometry(.085,.19,7),horn,0,.15,-.17-i*.21);m.rotation.x=-.36;}
+  if(role==="shield"||role==="captain"){
+    const plate=group(chest,0,.73,.57);
+    const disk=tube(plate,role==="captain"?0x704b9d:0x546829,0,0,0,.42,.11,.42,12);disk.rotation.x=pi/2;
+    const rim=tube(plate,horn,0,0,.065,.32,.06,.32,12);rim.rotation.x=pi/2;
+    ball(plate,dark,0,0,.12,.14,.14,.07);
+    if(role==="captain"){
+      const crest=mesh(head,new T.ConeGeometry(.23,.57,9),horn,0,.56,.03);crest.rotation.x=-.25;
+      for(const sign of [-1,1]){ball(chest,horn,sign*.49,.93,0,.24,.20,.23);}
+    }
+  }
+  if(role==="runner"){
+    for(const sign of [-1,1]){const fin=mesh(head,new T.ConeGeometry(.10,.36,7),0xad5423,.41*sign,.37,-.05);fin.rotation.z=-sign*.55;}
+  }
+  batch(chest);batch(jaw);batch(tail);
+  // Eye joints remain movable; merge the rest of the head once.
+  const keep=group(head);for(const child of [...head.children])if(child!==keep&&!eyes.includes(child))keep.add(child);batch(keep);
+  root.scale.setScalar(role==="captain"?.96:role==="runner"?.68:.72);
+  return{root,body,head,jaw,feet,arms,tail,eyes,boss:false,role};
 }
