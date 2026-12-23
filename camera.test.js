@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { create, coins } from "./quest.js";
-import { followCamera, duelWeight, RIKU_TOP, DINO_HEAD } from "./camera.js";
+import { followCamera, occlusion, fadeFor, screenBox, RIKU, LITTLE, BIG, LANE } from "./camera.js";
 import { ropes, ropePoint, ropeShown } from "./festival.js";
 
 const screens = [
@@ -27,26 +27,78 @@ function settle(q, s, frames = 150) {
 }
 const project = (cam, x, y, z) => new T.Vector3(x, y, z).project(cam);
 
-test("the little dino and its red ring stay in view above Riku's head", () => {
+function fight(big, gap, angle, x) {
+  const q = create();
+  if (big) {
+    for (let i = 0; i < 5; i++) q.collected.add(i);
+    q.foes[0].hp = 0;
+  }
+  const foe = q.foes[big ? 1 : 0];
+  q.x = x;
+  q.z = big ? -19 : 2;
+  foe.x = Math.max(-4.6, Math.min(4.6, q.x - Math.sin(angle) * gap));
+  foe.z = q.z - Math.cos(angle) * gap;
+  return { q, foe, size: big ? BIG : LITTLE };
+}
+const onScreen = (b, top = 0.92) => b[0] > -1 && b[2] < 1 && b[1] > -1.02 && b[3] < top;
+
+test("each dino is seen past Riku's shoulder, and Riku fades if he still covers it", () => {
   for (const s of screens)
-    for (const gap of [1.25, 1.8, 2.5, 3.2])
-      for (const side of [-0.6, 0, 0.6]) {
-        const q = create();
-        const dino = q.foes[0];
-        dino.x = side;
-        dino.z = -0.5;
-        q.x = side;
-        q.z = dino.z + gap;
-        assert.ok(duelWeight(q) > 0.99);
-        const cam = settle(q, s);
-        const top = project(cam, q.x, RIKU_TOP, q.z).y;
-        const head = project(cam, dino.x, DINO_HEAD, dino.z).y;
-        const ring = project(cam, dino.x, 0, dino.z - 3.2).y;
-        const where = `${s.name}, gap ${gap}, x ${side}`;
-        assert.ok(head > top + 0.02, `dino hidden behind Riku: ${where}`);
-        assert.ok(ring > top + 0.02, `red ring hidden behind Riku: ${where}`);
-        assert.ok(ring < 0.8, `red ring under the top bar: ${where}`);
-      }
+    for (const big of [false, true])
+      for (const gap of big ? [1.94, 2.5, 3, 4.5] : [1.25, 1.6, 2, 2.5, 3])
+        for (const angle of [-0.5, -0.25, 0, 0.25, 0.5])
+          for (const x of [-3, -1, 0, 1, 3]) {
+            const { q, foe, size } = fight(big, gap, angle, x);
+            const cam = settle(q, s, 240);
+            const covered = occlusion(cam, q, foe, size);
+            const where = `${s.name}, ${big ? "big" : "little"} dino ${gap} away at angle ${angle}, Riku at x ${x}`;
+            if (gap >= 2.5) assert.ok(covered <= 0.5, `dino mostly hidden (${covered.toFixed(2)}): ${where}`);
+            // Riku fades only for the little dino; the big one must read without it.
+            const seen = 1 - covered * (1 - (big ? 0 : fadeFor(covered)));
+            assert.ok(seen >= 0.45, `dino hard to see${big ? "" : " even with Riku faded"} (${covered.toFixed(2)}): ${where}`);
+            assert.ok(onScreen(screenBox(cam, q.x, q.z, RIKU)), `Riku off screen: ${where}`);
+            assert.ok(onScreen(screenBox(cam, foe.x, foe.z, size)), `dino off screen: ${where}`);
+            assert.ok(Math.abs(cam.position.x) <= LANE + 1e-9, `camera too near the houses: ${where}`);
+          }
+});
+
+test("while exploring, Riku stands off centre and the lane ahead is open", () => {
+  for (const s of screens)
+    for (const x of [-3, 0, 3]) {
+      const q = create();
+      q.foes[0].hp = 0;
+      q.x = x;
+      q.z = 8;
+      const cam = settle(q, s);
+      const b = screenBox(cam, q.x, q.z, RIKU);
+      const centre = (b[0] + b[2]) / 2;
+      assert.ok(Math.abs(centre) > 0.05, `Riku dead centre: ${s.name}, x ${x}`);
+      assert.ok(b[3] - b[1] < 0.95, `Riku fills too much of the screen: ${s.name}, x ${x}`);
+      assert.ok(onScreen(b), `Riku off screen: ${s.name}, x ${x}`);
+      // A grain 6 units ahead in the lane is not behind Riku.
+      const grain = project(cam, x * 0.8, 1.15, q.z - 6);
+      const inside = ((grain.x - centre) / ((b[2] - b[0]) / 2)) ** 2 + ((grain.y - (b[1] + b[3]) / 2) / ((b[3] - b[1]) / 2)) ** 2 < 1;
+      assert.ok(!inside, `the lane ahead is behind Riku: ${s.name}, x ${x}`);
+    }
+});
+
+test("the camera does not swap shoulders while Riku weaves along the lane", () => {
+  for (const s of screens) {
+    const q = create();
+    q.foes[0].hp = 0;
+    q.z = 9;
+    const cam = new T.PerspectiveCamera(46, s.aspect, 0.1, 145);
+    let f = null,
+      swaps = 0,
+      side = null;
+    for (let i = 0; i < 600; i++) {
+      q.x = 0.9 * Math.sin(i / 25);
+      f = followCamera(f, cam, q, 1 / 60, options(s.portrait));
+      if (side !== null && f.side !== side) swaps++;
+      side = f.side;
+    }
+    assert.equal(swaps, 0, s.name);
+  }
 });
 
 test("the camera settles back to the usual view after the dino is beaten", () => {
@@ -57,9 +109,10 @@ test("the camera settles back to the usual view after the dino is beaten", () =>
   beaten.foes[0].hp = 0;
   const away = create();
   away.z = 8;
+  away.foes[0].hp = 0;
   for (const s of screens) {
     assert.ok(Math.abs(settle(beaten, s).position.y - settle(away, s).position.y) < 0.01);
-    assert.ok(settle(near, s).position.y > settle(beaten, s).position.y + 0.5);
+    assert.ok(settle(near, s).position.y > settle(beaten, s).position.y + 0.2);
   }
 });
 
