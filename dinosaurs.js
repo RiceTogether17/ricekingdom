@@ -419,7 +419,7 @@ export function poseDino(f, e, t, dt) {
   f.head.rotation.x = -0.25 * wind + 0.035 * Math.sin(t * 3 + 0.34);
   f.jaw.rotation.x =
     0.033 + 0.046 * (1 + Math.sin(t * 3)) + 0.34 * wind + 0.42 * e.flash;
-  f.tail.rotation.y = 0.47 * Math.sin(t * 2.82);
+  f.tail.rotation.y = e.pattern === "tail" && charging ? -1.1 * wind : e.pattern === "tail" && e.phase === "recover" ? 1.5 * Math.min(1,e.time*2) : 0.47 * Math.sin(t * 2.82);
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1;
     f.arms[i].rotation.x = 0.46 * step * s - 0.73 * wind;

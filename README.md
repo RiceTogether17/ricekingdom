@@ -1,6 +1,6 @@
 # Rice Kingdom • The Lost Bell
 
-A short third-person 3D adventure starring Riku and Giri. Find five of eight golden grains, defeat the little dinosaur, cross the bridge and challenge the shrine guardian. Walk up to the bell after defeating the guardian. Collect all eight grains for an extra challenge.
+A short third-person 3D adventure starring Riku and Giri. Find five of eight golden grains, defeat the little dinosaur, cross the bridge and challenge the two-phase shrine guardian. Walk up to the bell after defeating the guardian. Collect all eight grains for an extra challenge.
 
 ## Run
 
@@ -14,10 +14,16 @@ Run `npm run build` to create a self-contained `dist/index.html`. Open the built
 |---|---|---|
 | Move | WASD or arrow keys | Touch anywhere in the lower left and drag |
 | Jump | Space | Jump |
-| Sword attack | J or X | Slash |
+| Sword attack / combo | J or X (tap; hold to charge) | Slash (tap; hold to charge) |
+| Dodge | Shift or K | Dodge |
+| Golden Rice Storm | Q when full | Storm when full |
 | Pause or resume | Escape | Pause or Keep going |
 
-On a phone or tablet, the move pad comes to your thumb wherever it lands in the lower left, so young players do not need to find it first. Move close to Giri to see his tip button. Slash within reach of a dinosaur to turn towards it automatically. Jump over the red ring just before the stomp or run out of it. The counter shows progress towards 5 until the gate opens. Then it shows all 8 grains as a bonus goal. The game pauses when the window loses focus.
+On a phone or tablet, the move pad comes to your thumb wherever it lands in the lower left, so young players do not need to find it first. Move close to Giri to see his tip button. Tap Slash to chain three distinct cuts, or hold it for a stronger overhead cut. The blade deals damage only during the visible strike; near enemies the swing aims towards them. Dodge away or towards the side with Shift/K or the touch button. Jump over a stomp, dodge a tail sweep, and counter while the shrine guardian is exposed. Hits and good evasions charge Golden Rice Storm. A checkpoint before the shrine restores hearts and preserves collected grains during a guardian retry. The counter shows progress towards 5 until the gate opens. Then it shows all 8 grains as a bonus goal. The game pauses when the window loses focus.
+
+## Combat design
+
+The opening enemy teaches light combos. The guardian blocks ordinary attacks except after a missed attack or a charged cut that breaks its recovering guard; its second phase alternates earth stomps and tail sweeps. A full Storm meter enables one dramatic area strike. Combat is deterministic and frame-rate independent. Tests cover blade contact timing, combo buffering, dodges, charged attacks, meter spending, checkpoint retries, rejected blind attack spam, and no-damage playthroughs at four simulation rates. This is the combat foundation rather than the expanded crowd campaign.
 
 ## Graphics
 
@@ -37,7 +43,7 @@ Auto starts from device capabilities and adjusts resolution and quality with sus
 
 `npm test` runs the quest, camera, touch control, bell and model tests in Node without a browser.
 
-This first playable chapter has a smooth follow camera with a wider view at the big dino, one short route, two encounters and a replay screen. Progress lasts for one attempt. The scenery, dinos and animation poses are procedural; Riku and Giri use reference-derived textured 3D meshes. There are no accounts, analytics or remote saves.
+This first playable chapter has a smooth follow camera with a wider view at the big dino, one short route, two encounters and a replay screen. A shrine checkpoint survives a guardian retry within the current session; a fresh run resets the village. The scenery, dinos and animation poses are procedural; Riku and Giri use reference-derived textured 3D meshes. There are no accounts, analytics or remote saves.
 
 ## Characters
 

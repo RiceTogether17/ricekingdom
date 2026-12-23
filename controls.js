@@ -74,3 +74,27 @@ export function pressButton(button, act) {
     if (!e.detail) act();
   });
 }
+
+// A short release is a light cut; holding for 450 ms is a charged cut.
+// Capture the initiating pointer so dragging off the button still releases,
+// but cancel on lost capture, rotation or pause without firing a phantom cut.
+export const CHARGE_MS = 450;
+export function holdButton(button, act, show = () => {}, now = () => performance.now()) {
+  let id = null, start = 0;
+  const cancel = () => { id = null; show(false); };
+  button.addEventListener("pointerdown", e => {
+    if (id != null || e.button > 0) return;
+    e.preventDefault?.(); id = e.pointerId; start = now();
+    button.setPointerCapture?.(id); show(true);
+  });
+  button.addEventListener("pointerup", e => {
+    if (e.pointerId !== id) return;
+    e.preventDefault?.();
+    const heavy = now() - start >= CHARGE_MS;
+    cancel(); act(heavy);
+  });
+  for (const type of ["pointercancel", "lostpointercapture"])
+    button.addEventListener(type, e => { if (e.pointerId === id) cancel(); });
+  button.addEventListener("click", e => { if (!e.detail) act(false); });
+  return cancel;
+}
