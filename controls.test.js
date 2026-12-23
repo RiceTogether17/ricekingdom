@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stickVector, touchStick, pressButton } from "./controls.js";
+import { stickVector, touchStick, pressButton, holdButton } from "./controls.js";
 
 class Fake extends EventTarget {
   constructor(rect = { left: 0, top: 0, width: 0, height: 0 }) {
@@ -103,4 +103,14 @@ test("Jump and Slash act once per tap, and still work from the keyboard", () => 
   assert.equal(presses, 1);
   button.dispatchEvent(Object.assign(new Event("click"), { detail: 0 }));
   assert.equal(presses, 2);
+});
+
+test("Slash distinguishes taps and charged holds and never fires a cancelled press",()=>{
+  const b=new Fake(), hits=[];let t=0;
+  const cancel=holdButton(b,h=>hits.push(h),()=>{},()=>t);
+  b.dispatchEvent(touch("pointerdown",1,0,0)); t=100; b.dispatchEvent(touch("pointerup",1,0,0));
+  t=200; b.dispatchEvent(touch("pointerdown",2,0,0)); t=680; b.dispatchEvent(touch("pointerup",2,0,0));
+  t=700; b.dispatchEvent(touch("pointerdown",3,0,0)); cancel(); t=1500; b.dispatchEvent(touch("pointerup",3,0,0));
+  b.dispatchEvent(touch("pointerdown",4,0,0)); b.dispatchEvent(touch("pointercancel",4,0,0));
+  b.dispatchEvent(Object.assign(new Event("click"),{detail:0})); assert.deepEqual(hits,[false,true,false]);
 });

@@ -848,7 +848,7 @@ export function poseHero(actor, q, t, dt) {
   actor.run = T.MathUtils.damp(actor.run ?? 0, moving ? 1 : 0, 18, dt);
   const stride = Math.sin(q?.walk ?? 0) * actor.run;
   const airborne = Math.min(1, (q?.y ?? 0) * 3);
-  const strike = q?.swing ? Math.sin((pi * q.swing) / 0.39) : 0;
+  const strike = q?.strike ? Math.sin(pi * Math.min(1,q.strike.elapsed / (q.strike.elapsed + q.swing || 1))) : q?.swing ? Math.sin((pi * q.swing) / .39) : 0;
   actor.body.position.y = 0.016 * Math.sin(t * 3) + 0.062 * Math.abs(stride);
   actor.body.rotation.z = 0.073 * stride - 0.134 * strike;
   actor.body.rotation.y = -0.35 * strike;

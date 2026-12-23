@@ -551,6 +551,22 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
         #cover small{letter-spacing:.2em;font-size:9px}
         #cover p {display:none}
       }
+
+      /* Compact action controls stay separate from the floating left stick. */
+      #actions { gap:clamp(5px,1.1vw,13px); right:max(3%,env(safe-area-inset-right)); }
+      #actions button {width:clamp(53px,15.6vmin,94px);font-size:clamp(10px,2.5vmin,16px);touch-action:none;user-select:none}
+      #actions b {font-size:1.65em}
+      #actions #dodge {background:radial-gradient(at 50% 10%,#417d84,#102e39)}
+      #actions #slash.charging {border-color:#ffdc75;box-shadow:0 0 0 3px #eac35e55,inset 0 0 0 3px #351718}
+      #actions #storm {position:absolute;right:0;bottom:calc(100% + 9px);width:clamp(60px,16vmin,90px);background:conic-gradient(#e1ad40 var(--fill,0%),#272131 0);border-color:#e6bd7655;font-size:clamp(9px,2.2vmin,14px);color:#ffe5b0}
+      #actions #storm:disabled {opacity:.86;cursor:default}
+      #actions #storm.ready {background:radial-gradient(at 45% 18%,#f4bf54,#754211);color:#fff8dc;border-color:#fff1a4}
+      #enemyName {font-weight:bold;font-size:.78em;line-height:1.42;background:#1d1928;text-align:center;color:#fff1c6}
+      #combatState {position:absolute;top:24%;left:50%;transform:translateX(-50%);text-align:center;color:#ffe6a0;font-size:.85em;font-weight:bold;text-shadow:0 2px 3px #12101a;max-width:80%;white-space:nowrap}
+      #tip.danger {bottom:20%;max-width:49%}
+      @media (max-aspect-ratio:1/1){#enemy{top:16%;width:min(72vw,330px)}#combatState{top:23%}#tip.danger{bottom:24%;max-width:80%}#actions button{width:clamp(53px,14.8vw,75px)}#actions #storm{width:clamp(60px,16vw,80px)}}
+      @media (max-height:420px) and (min-aspect-ratio:1/1){#combatState{top:calc(18% + 37px)}}
+      @media (prefers-reduced-motion:reduce){#actions button{transition:none}}
 </style>
   </head>
   <body>
@@ -575,7 +591,7 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
           Play
         </button>
         <p>
-          WASD to move &nbsp; · &nbsp; Space to jump &nbsp; · &nbsp; J to slash
+          WASD move · Space jump · J slash (hold to charge) · Shift dodge · Q Rice Storm
         </p>
       </main>
     </section>
@@ -595,14 +611,13 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
         <button id="sound" aria-label="Sound">♫</button
         ><button id="pause" aria-label="Pause">Ⅱ</button>
       </div>
-      <div id="enemy" hidden><div id="health"></div></div>
+      <div id="enemy" hidden><div id="enemyName"></div><div id="health"></div></div><div id="combatState" hidden></div>
       <div id="tip" hidden></div>
       <button id="talk" hidden>Talk to Giri</button>
       <div id="zone" aria-hidden="true"></div>
       <div id="pad" aria-label="Move"><div id="stick"></div></div>
       <div id="actions">
-        <button id="jump"><b>↑</b>Jump</button
-        ><button id="slash"><b>⚔</b>Slash</button>
+        <button id="jump"><b>↑</b>Jump</button><button id="dodge"><b>↝</b>Dodge</button><button id="slash"><b>⚔</b><span id="slashLabel">Slash</span></button><button id="storm" aria-label="Golden Rice Storm"><b>✦</b><span id="stormLabel">Storm 0%</span></button>
       </div>
     </div>
     <section id="panel" hidden>
