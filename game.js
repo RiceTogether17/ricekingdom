@@ -1,14 +1,14 @@
 import {cinema} from "./cinema.js";
 import {quality,levels,pick,detect,select,adapt,textures} from "./quality.js";
 import { gallery } from "./gallery.js";
-import { dino, poseDino } from "./dinosaurs.js";
+import { dino, poseDino, troopDino } from "./dinosaurs.js";
 import { hero, poseHero } from "./heroes.js";
 import { loadRikuSculpt, loadGiriSculpt } from "./rikuSculpt.js";
 import { lighting, glowMap } from "./atmosphere.js";
 import * as T from "three";
 import { group, tube, mesh, ball, box, pi, gold, dark, batch } from "./models.js";
 import { village } from "./village.js";
-import { create, goal, grainCount, step, coins, open, clamp, attacks, attackProfile, exposed, retry } from "./quest.js";
+import { create, goal, grainCount, step, coins, open, clamp, attacks, attackProfile, exposed, retry, troopRoles, wave, waveClear, captainClear, currentThreat, guarded, active as enemyActive, canShow } from "./quest.js";
 import { followCamera, target, occlusion, fadeFor, LITTLE } from "./camera.js";
 import { touchStick, pressButton, holdButton, CHARGE_MS } from "./controls.js";
 import { templeBell, ENDING } from "./bell.js";
@@ -34,7 +34,7 @@ await progress(62);
 const [bakedRiku,bakedGiri] = await Promise.all([loadRikuSculpt(),loadGiriSculpt()]);
 const riku = hero(scene, false, bakedRiku),
   giri = hero(scene, true, bakedGiri),
-  foes = [dino(scene, false), dino(scene, true)];
+  foes = [dino(scene, false), dino(scene, true), ...troopRoles.map(role=>troopDino(scene,role))];
 giri.root.position.set(2, 0, 6.4);
 giri.root.rotation.y = -0.62;
 giri.root.scale.setScalar(0.86);
@@ -91,13 +91,13 @@ const giriShadow = shadow(2, 6.4, 0.79);
 const shade = shadow(0, 8, 0.88);
 const rings = foes.map((f, i) => {
   const g = group(scene),
-    r = i ? 4.5 : 3.2;
+    r = i===1 ? 4.5 : i===6 ? 3.65 : 3.2;
   const floor = ring(g, circle(0xff4810, 0.26), r, r);
   const rim = ring(g, circle(0xff2626), r, 0.085);
   const inner = ring(g, circle(0xffe8a1), r, 0.12);
   floor.position.y=.102; rim.position.y=.112; inner.position.y=.122;
   floor.renderOrder=3; rim.renderOrder=4; inner.renderOrder=5;
-  return { g, inner, floor, rim, radius:r, shadow: shadow(0, 0, i ? 1.48 : 0.72) };
+  return { g, inner, floor, rim, radius:r, shadow: shadow(0, 0, i===1 ? 1.48 : i===6 ? .92 : .72) };
 });
 // Golden Rice Storm is a world-space, low-overdraw pulse around Riku.
 const stormFx=group(scene);
@@ -151,6 +151,11 @@ const gate = group(scene, 0, 0, -16.72);
 for (let i = -5; i <= 5; i++) box(gate, 0x9e3320, i, 1.2, 0, 0.36, 2.4, 0.29);
 for (let i of [0.58, 1.96]) box(gate, 0x572731, 0, i, 0, 11, 0.27, 0.38);
 batch(gate);
+const barricade=group(scene,0,0,-4.44);
+for(const x of [-1.85,1.85]){box(barricade,0x9c3529,x,.64,0,.19,1.28,.22);box(barricade,0xd6a75f,x,1.32,0,.29,.13,.29);}
+for(const y of [.48,.88])box(barricade,0x703f30,0,y,0,3.7,.18,.26);
+for(let i=-1;i<=1;i++)box(barricade,0xdeb05b,i*.95,.66,.17,.20,.20,.045).rotation.z=Math.PI/4;
+batch(barricade);
 const sparkMaterial = new T.MeshBasicMaterial({ color: 0xffdf85 });
 const sparks = Array.from({ length: 32 }, () => {
   const m = new T.Object3D();
@@ -285,7 +290,7 @@ function resetInput() {
   releaseStick?.();
   clearFade?.();
 }
-const cast = gallery([riku, giri, ...foes], scene, present);
+const cast = gallery([riku, giri, ...foes.slice(0,2)], scene, present);
 el("meet").onclick = () => {
   screen("cast");
   cast.open();
@@ -307,13 +312,13 @@ function screen(to) {
       lost: "Try again",
       won: "The bell rings again!",
     }[to];
-    el("next").textContent = to === "pause" ? "Keep going" : to === "lost" && q.checkpoint ? "Retry guardian" : "Play again";
+    el("next").textContent = to === "pause" ? "Keep going" : to === "lost" && q.checkpoint ? "Retry guardian" : to==="lost"&&q.bridgeCheckpoint?"Retry captain":"Play again";
     el("copy").textContent =
       to === "won"
         ? "Giri and the village are safe. You found " +
           q.collected.size +
           " of 8 golden grains."
-        : "Tap Slash for a combo. Hold for a heavy cut. Jump over stomps; dodge tail sweeps. Strike when the guardian opens its guard!";
+        : "Tap Slash for a combo. Hold for a heavy cut. Clear the village squad and captain. Jump over stomps, dodge sweeps, and counter when the guard opens.";
   }
 }
 function begin() {
@@ -377,7 +382,7 @@ el("talk").onclick = () => {
   screen("pause");
   el("title").textContent = "Giri’s tip";
   el("copy").textContent =
-    "Tap Slash repeatedly for a three-cut combo. Hold Slash to charge. Jump over stomps, dodge tail sweeps and counter while the guardian is open. Fill the gold Storm meter by landing hits and evading.";
+    "Tap Slash repeatedly for a three-cut combo. Hold Slash to charge. Jump over stomps, dodge tail sweeps and counter while the guardian is open. Break the shield dino’s guard with a heavy cut. Clear the squad and captain, then fill the gold Storm meter through hits and evasion.";
 };
 pressButton(el("jump"), () => (jump = true));
 pressButton(el("dodge"), () => (dodge = true));
@@ -412,12 +417,14 @@ function update(dt) {
   el("talk").hidden = Math.hypot(q.x - 2, q.z - 6.4) > 2.7;
   el("life").textContent = "♥".repeat(q.hp);
   el("count").textContent = grainCount(q);
-  el("goal").textContent = goal(q);
-  const active = q.foes.find(e => e.hp && (e.phase !== "idle" || (e.boss && q.checkpoint)));
+  const waveLeft=wave(q).filter(e=>e.hp).length;
+  el("goal").textContent=goal(q)+(q.squads&&!q.foes[0].hp&&waveLeft? ` · ${waveLeft} left`:"");
+  const active = currentThreat(q);
   el("enemy").hidden = !active;
   if(active){
     el("health").style.width=(100*active.hp)/active.max+"%";
-    el("enemyName").textContent=active.boss ? "Shrine guardian · "+(exposed(active)?"OPEN": "GUARDED") : "Little dino";
+    const names={guardian:"Shrine guardian",captain:"Bridge captain",shield:"Shield dino",runner:"Rushing dino",scout:"Scout",little:"Little dino"};
+    el("enemyName").textContent=names[active.role]+(guarded(active) ? " · "+(exposed(active)?"OPEN":"GUARDED"):"");
   }
   const charging = touchCharge ?? chargeStart;
   const ready=charging!=null && performance.now()-charging>=CHARGE_MS;
@@ -448,7 +455,7 @@ function chase(dt){
   // If Riku still covers a dino at close range, fade him a little, as action games do.
   cam.updateMatrixWorld()
   const lock=mode==="play"?target(q):null
-  const covered=lock&&!lock.big?occlusion(cam,q,lock.foe,LITTLE)*lock.weight:0
+  const covered=lock&&!lock.big&&!lock.crowd?occlusion(cam,q,lock.foe,lock.size||LITTLE)*lock.weight:0
   fade=T.MathUtils.damp(fade,fadeFor(covered),10,dt)
   for(const m of rikuSkin){m.opacity=1-fade;m.transparent=fade>.02}
 }
@@ -525,6 +532,7 @@ function draw(dt) {
   shade.position.set(q.x, 0.061, q.z);
   shade.material.opacity=.96-.36*Math.min(1,q.y);
   gate.visible = !open(q) && !title;
+  barricade.visible=!title&&q.squads&&(q.foes[0].hp||!waveClear(q));
   let found=0
   grains.forEach((m, i) => {
     m.visible = !title && !q.collected.has(i);
@@ -542,20 +550,21 @@ function draw(dt) {
   }
   ringBell(dt, time, !title && !q.foes[1].hp, ending, toll, cam);
   foes.forEach((f, i) => {
-    const e = q.foes[i],
-      r = rings[i],
-      alive = e.hp > 0;
-    r.shadow.visible = f.root.visible = alive;
+    const e = q.foes[i], r = rings[i], alive=e.hp>0, falling=e.fallen>0;
+    const show=canShow(q,e)&&(!title||i<2)&&(alive||falling);
+    r.shadow.visible=f.root.visible=show;
+    f.root.rotation.z=falling ? (1-e.fallen/.55)*1.25 : 0;
+    if(!show){r.g.visible=false;return;}
     r.shadow.position.set(e.x, 0.064, e.z);
     poseDino(f, e, time, dt);
     f.root.position.set(e.x, e.flash * 0.89, e.z);
     f.root.rotation.y = Math.atan2(q.x - e.x, q.z - e.z);
-    r.g.visible = alive && e.phase === "charge";
+    r.g.visible = show && alive && e.phase === "charge";
     r.g.position.set(e.x, 0, e.z);
     const p=attackProfile(e);
     const scale=p.radius/r.radius;
     r.g.scale.set(scale,1,scale);
-    const tail=e.pattern==="tail";
+    const tail=["tail","rush","shield"].includes(e.pattern);
     r.floor.material.color.setHex(tail?0xf2a227:0xff4810);
     r.rim.material.color.setHex(tail?0xffc75f:0xff2626);
     r.inner.scale.setScalar(T.MathUtils.clamp(1-e.time/e.wind,0,1));
@@ -631,8 +640,8 @@ function frame(now) {
     if(ending>=ENDING&&mode==="ending")screen("won");
   }
  stats.calls=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;stats.quality=levels[quality.tier]
- const e=q.foes.find(e=>e.hp);
- Object.assign(stats.combat,{mode,x:q.x,z:q.z,y:q.y,hp:q.hp,focus:q.focus,action:q.strike?.kind||"",dodge:q.dodge,dodgeCooldown:q.dodgeCooldown,phase:e?.phase||"",wind:e?.time||0,pattern:e?.pattern||"",enemyX:e?.x??0,enemyZ:e?.z??0,enemyHP:e?.hp??0,boss:!!e?.boss,open:!!e&&exposed(e),checkpoint:q.checkpoint});
+ const e=currentThreat(q)||q.foes.find(e=>e.hp&&canShow(q,e));
+ Object.assign(stats.combat,{mode,x:q.x,z:q.z,y:q.y,hp:q.hp,focus:q.focus,action:q.strike?.kind||"",dodge:q.dodge,dodgeCooldown:q.dodgeCooldown,phase:e?.phase||"",wind:e?.time||0,pattern:e?.pattern||"",enemyX:e?.x??0,enemyZ:e?.z??0,enemyHP:e?.hp??0,boss:!!e?.boss,role:e?.role||"",open:!!e&&exposed(e),checkpoint:q.checkpoint,bridgeCheckpoint:q.bridgeCheckpoint,waveLeft:wave(q).filter(e=>e.hp).length,grains:q.collected.size,remainingGrains:coins.map(([x,z],i)=>({x,z,i})).filter(c=>!q.collected.has(c.i)),targets:q.foes.filter(e=>e.hp&&enemyActive(q,e)).map(e=>({role:e.role,x:e.x,z:e.z,hp:e.hp,phase:e.phase,wind:e.time,pattern:e.pattern,guarded:guarded(e),open:exposed(e)}))});
  raf=requestAnimationFrame(frame)
 }
 await progress(91)

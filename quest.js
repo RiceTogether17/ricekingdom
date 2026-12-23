@@ -4,8 +4,9 @@ export const coins = [
 ];
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const enemy = (z, hp, boss = false) => ({
-  x: 0, z, home: z, hp, max: hp, boss,
+const enemy = (z, hp, boss = false, role = boss ? "guardian" : "little", x = 0) => ({
+  x, z, home: z, homeX: x, hp, max: hp, boss, role,
+  stagger: 0, fallen: 0,
   phase: "idle", time: 0, wind: 1, flash: 0, pattern: "stomp",
   turns: 0, exposed: false,
 });
@@ -20,43 +21,68 @@ export const patterns = {
   stomp: { radius: 3.2, wind: 1.15, name: "Stomp", hint: "Jump over the ring!" },
   quake: { radius: 4.5, wind: .93, name: "Earth stomp", hint: "Jump over the ring!" },
   tail: { radius: 3.85, wind: .86, name: "Tail sweep", hint: "Dodge the sweep!" },
+  rush: { radius: 2.4, wind: .78, name: "Scout rush", hint: "Dodge the rushing dino!" },
+  shield: { radius: 2.65, wind: 1.05, name: "Shield bash", hint: "Dodge the shield bash!" },
+  captain: { radius: 3.65, wind: 1.02, name: "Captain stomp", hint: "Jump over the captain's stomp!" },
 };
 const comboKinds = ["cut", "sweep", "finish"];
-export function create() {
+export const troopRoles = ["scout", "shield", "runner", "scout", "captain"];
+export const wave = q => q.foes.slice(2,6);
+export const waveClear = q => wave(q).every(e=>!e.hp);
+export const captain = q => q.foes[6];
+export const captainClear = q => !captain(q)?.hp;
+export const guarded = e => e.boss || e.role==="captain" || e.role==="shield";
+export const canShow = (q,e) => e.role==="captain" ? waveClear(q)&&!q.foes[0].hp : ["scout","shield","runner"].includes(e.role) ? !q.foes[0].hp : true;
+export function create({squads=true}={}) {
   return {
     x: 0, y: 0, z: 8, vy: 0, angle: 0, hp: 5, inv: 0,
     swing: 0, strike: null, combo: 0, comboTime: 0, queue: null, queueTime: 0,
     dodge: 0, dodgeCooldown: 0, dodgeX: 0, dodgeZ: 0, focus: 0,
     walk: 0, collected: new Set(),
-    foes: [enemy(-.5, 2), enemy(-22, 9, true)],
-    won: false, tip: "", tipTime: 0, checkpoint: false, perfect: 0,
+    foes: [enemy(-.5, 2), enemy(-22, 9, true), ...(squads?[
+      enemy(.0,1,false,"scout",-2.4), enemy(-2.45,2,false,"shield",.9),
+      enemy(1.0,2,false,"runner",2.25), enemy(-2.5,1,false,"scout",-2.4),
+      enemy(-13.7,5,false,"captain",0)
+    ]:[])],
+    won: false, tip: "", tipTime: 0, checkpoint: false, bridgeCheckpoint:false, perfect: 0, squads, waveDelay:0,
   };
 }
-export const open = (q) => q.collected.size >= 5 && !q.foes[0].hp;
+export const open = q => q.collected.size >= 5 && !q.foes[0].hp && waveClear(q) && captainClear(q);
 export function grainCount(q) {
   const n = q.collected.size;
   return open(q) ? `◆ ${n}/8 bonus` : `◆ ${Math.min(5, n)}/5`;
 }
 export function goal(q) {
   if (!q.foes[1].hp) return "Ring the bell";
-  if (!q.foes[0].hp) return open(q) ? "Defeat the shrine guardian" : "Find 5 grains";
+  if (!q.foes[0].hp) {
+    if(!waveClear(q))return "Clear the village squad";
+    if(!captainClear(q))return "Defeat the bridge captain";
+    return open(q) ? "Defeat the shrine guardian" : "Find 5 grains";
+  }
   return q.z > 3 ? "Find 5 grains" : "Defeat the little dino";
 }
 export function attackProfile(e) { return patterns[e.pattern] || patterns.stomp; }
-export function exposed(e) { return e.boss && e.phase === "recover" && e.exposed; }
+export function exposed(e) { return guarded(e) && e.phase === "recover" && e.exposed; }
 export function retry(q) {
-  if (!q.checkpoint) return create();
-  const next = create();
+  const next=create({squads:q.squads});
+  if(!q.checkpoint && !q.bridgeCheckpoint)return next;
   next.collected = new Set(q.collected);
   next.foes[0].hp = 0;
-  next.z = -17.4;
-  next.checkpoint = true;
-  next.tip = "Shrine checkpoint • Try the guardian again";
-  next.tipTime = 2.3;
+  wave(next).forEach(e=>e.hp=0);
+  next.bridgeCheckpoint=q.bridgeCheckpoint;
+  if(q.checkpoint){
+    if(captain(next))captain(next).hp=0;
+    next.z=-17.4;next.checkpoint=true;
+    next.tip="Shrine checkpoint • Try the guardian again";
+  }else{
+    next.z=-4.13; next.tip="Bridge checkpoint • Try the captain again";
+  }
+  next.tipTime=2.3;
   return next;
 }
 function move(q, dx, dz) {
-  q.z = clamp(q.z + dz, open(q) ? -27 : -15.9, 10.4);
+  const limitZ=q.squads && (q.foes[0].hp || !waveClear(q)) ? -4.35 : open(q) ? -27 : -15.9;
+  q.z = clamp(q.z + dz, limitZ, 10.4);
   const limit = q.z < -4.48 && q.z > -11.52 ? 1.74 : 4.68;
   if (limit < 2 && Math.abs(q.x) > 1.74) q.z = q.z > -8 ? -4.48 : -11.52;
   const edge = q.z < -4.48 && q.z > -11.52 ? 1.74 : 4.68;
@@ -64,7 +90,20 @@ function move(q, dx, dz) {
 }
 const aimAt = (q, e) => Math.atan2(e.x - q.x, e.z - q.z);
 const angleGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-function active(q, e) { return e.boss ? q.z < -16.02 : q.z < 4.6 && q.z > -4.5; }
+export function active(q,e) {
+  if(e.boss)return q.z < -16.02;
+  if(e.role==="captain")return canShow(q,e)&&q.z < -11.7&&q.z>=-16.03;
+  return canShow(q,e)&&(e.role==="little"||q.waveDelay<=0)&&q.z < 4.6&&q.z > -4.5;
+}
+function boundFoe(e){
+  if(e.boss){e.x=clamp(e.x,-4.1,4.1);e.z=clamp(e.z,-26,-17.1);}
+  else if(e.role==="captain"){e.x=clamp(e.x,-3.5,3.5);e.z=clamp(e.z,-15.1,-12.1);}
+  else{e.x=clamp(e.x,-3.9,3.9);e.z=clamp(e.z,-3.9,3.8);}
+}
+export function currentThreat(q) {
+  const live=q.foes.filter(e=>e.hp&&active(q,e));
+  return live.find(e=>e.phase==="charge") || live.sort((a,b)=>distance(q,a)-distance(q,b))[0] || null;
+}
 function beginStrike(q, kind, emit) {
   if (kind === "storm" && q.focus < 100) return false;
   if (kind === "light") kind = comboKinds[q.comboTime > 0 ? q.combo % 3 : 0];
@@ -86,6 +125,7 @@ export function step(q, input, dt, emit) {
   const tell = msg => { q.tip = msg; q.tipTime = 2.3; };
   for (const k of ["tipTime", "inv", "comboTime", "queueTime", "dodgeCooldown"]) q[k] = Math.max(0, q[k] - dt);
   if (!q.queueTime) q.queue = null;
+  q.waveDelay=Math.max(0,q.waveDelay-dt);
   let x = input.x || 0, z = input.z || 0;
   const speed = Math.hypot(x, z);
   if (speed > .08) { x /= Math.max(speed,1); z /= Math.max(speed,1); }
@@ -120,7 +160,12 @@ export function step(q, input, dt, emit) {
       if(q.collected.size===5) tell(q.foes[0].hp ? "Defeat the little dino to open the gate!" : "Five grains! Go to the gate.");
     }
   });
-  if (q.z <= -15.8 && !open(q)) tell(q.foes[0].hp ? "Go back and defeat the little dino!" : "Find five grains to open the gate.");
+  if(q.squads&&q.z<=-4.30&&(q.foes[0].hp||!waveClear(q)))tell("Clear the squad to cross the bridge!");
+  if (q.z <= -15.8 && !open(q)) tell(!captainClear(q) ? "Defeat the bridge captain!" : "Find five grains to open the gate.");
+  if(q.squads&&!q.bridgeCheckpoint&&!q.foes[0].hp&&waveClear(q)){
+    q.bridgeCheckpoint=true; q.hp=5;
+    tell("Bridge secured • Hearts restored");emit("checkpoint",q);
+  }
   if (!q.checkpoint && open(q) && q.z < -17) {
     q.checkpoint = true; q.hp = 5;
     tell("Shrine checkpoint • Hearts restored"); emit("checkpoint",q);
@@ -142,8 +187,8 @@ export function step(q, input, dt, emit) {
       for (const e of q.foes) {
         if (!e.hp || !active(q,e) || distance(q,e) > a.reach + (e.boss ? .55 : 0)
           || angleGap(aimAt(q,e),s.angle) > a.arc) continue;
-        if (e.boss && !exposed(e) && s.kind !== "storm") {
-          if (s.kind === "heavy" && e.phase === "recover") {
+        if (guarded(e) && !exposed(e) && s.kind !== "storm") {
+          if ((s.kind === "heavy" && e.phase === "recover") || (e.role==="shield" && (s.kind==="heavy"||s.kind==="finish") && e.phase!=="charge")) {
             // A charged cut breaks a recovering guard, not an incoming attack.
             // It creates an opening but does not grant a free damage hit.
             e.exposed = true; e.time = Math.max(e.time, .85);
@@ -155,8 +200,17 @@ export function step(q, input, dt, emit) {
           continue;
         }
         e.hp = Math.max(0,e.hp-a.damage); e.flash=.21;
-        q.focus = Math.min(100,q.focus+a.focus); emit("hit",e);
-        if (!e.hp) tell(e.boss ? "The bell is free!" : "Cross the red bridge!");
+        if(e.role!=="guardian"&&e.role!=="little"){
+          const direction=aimAt(q,e), push=e.role==="captain"?.18:.42;
+          e.x+=Math.sin(direction)*push; e.z+=Math.cos(direction)*push; boundFoe(e);
+          if(!guarded(e)&&e.hp){e.stagger=.24;e.phase="recover";e.time=.4;}
+        }
+        q.focus = Math.min(100,q.focus+a.focus+(!e.hp&&q.squads&&e.role!=="guardian"?8:0)); emit("hit",e);
+        if (!e.hp) {
+          e.fallen=.55;
+          if(q.squads&&e.role==="little")q.waveDelay=.55;
+          tell(e.boss ? "The bell is free!" : e.role==="captain" ? "Captain defeated! Enter the shrine." : e.role==="little" && q.squads ? "The village squad approaches!" : waveClear(q) ? "Cross the red bridge!" : "Keep the squad in front of you!");
+        }
       }
     }
     if (s.elapsed >= a.duration) {
@@ -165,39 +219,51 @@ export function step(q, input, dt, emit) {
     }
   }
   for (const e of q.foes) {
-    if (!e.hp) continue;
-    e.flash = Math.max(0,e.flash-dt);
-    if (!active(q,e)) { e.phase="idle"; e.exposed=false; e.x=0; e.z=e.home; continue; }
+    if (!e.hp) {e.fallen=Math.max(0,e.fallen-dt);continue;}
+    e.flash = Math.max(0,e.flash-dt);e.stagger=Math.max(0,e.stagger-dt);
+    if (!active(q,e)) { e.phase="idle"; e.exposed=false; e.x=e.homeX; e.z=e.home; continue; }
     e.time -= dt;
-    const d=distance(q,e), separation=e.boss?1.94:1.21;
+    const d=distance(q,e), separation=e.boss?1.94:e.role==="captain"?1.55:1.1;
     if (d < separation && q.y < 1.18) {
       const nx=d?(q.x-e.x)/d:0,nz=d?(q.z-e.z)/d:1;
       q.x=clamp(e.x+nx*separation,-4.68,4.68);
-      q.z=clamp(e.z+nz*separation,e.boss?-27:-4.45,e.boss?-16.05:4.59);
+      q.z=clamp(e.z+nz*separation,e.boss?-27:e.role==="captain"?-15.9:-4.35,e.boss?-16.05:e.role==="captain"?-11.65:4.59);
     }
     if (e.phase==="idle") {
-      if (d < (e.boss?3.87:3.24)) {
-        e.pattern = !e.boss ? "stomp" : e.hp <= 5 && e.turns % 2 === 1 ? "tail" : "quake";
+      const another=q.foes.some(f=>f!==e&&f.hp&&active(q,f)&&f.phase==="charge");
+      if (d < (e.boss?3.87:e.role==="captain"?3.45:e.role==="little"?3.24:2.65) && !another) {
+        e.pattern = e.boss ? (e.hp <= 5 && e.turns % 2 === 1 ? "tail" : "quake") :
+          e.role==="captain" ? (e.turns%2?"tail":"captain") : e.role==="shield"?"shield":e.role==="runner"?"rush":"stomp";
         e.turns++; e.exposed=false; e.phase="charge";
         e.wind=attackProfile(e).wind; e.time=e.wind;
         emit("warn",e);
-      } else if (d > 0) {
-        e.x += ((q.x-e.x)/d)*dt*2.55; e.z += ((q.z-e.z)/d)*dt*2.55;
+      } else if (d > (another?2.55:1.38) && !e.stagger) {
+        let vx=(q.x-e.x)/d, vz=(q.z-e.z)/d;
+        // Nearby troops fan out rather than merging into one unreadable pile.
+        if(e.role!=="little"&&!e.boss&&e.role!=="captain"){
+          for(const f of wave(q)){
+            if(f===e||!f.hp)continue;
+            const gap=distance(e,f);
+            if(gap>0&&gap<1.6){vx+=(e.x-f.x)/gap*(1.6-gap);vz+=(e.z-f.z)/gap*(1.6-gap);}
+          }
+        }
+        const n=Math.max(1,Math.hypot(vx,vz)), speed=e.role==="runner"?3.3:e.role==="shield"?1.75:2.55;
+        e.x += vx/n*dt*speed;e.z += vz/n*dt*speed;boundFoe(e);
       }
     } else if (e.phase==="charge" && e.time<=0) {
       const profile=attackProfile(e);
       const inside=distance(q,e)<profile.radius;
-      const airborne=e.pattern!=="tail" && q.y>=.42;
+      const airborne=["stomp","quake","captain"].includes(e.pattern) && q.y>=.42;
       const dodged=q.dodge>.035 && q.dodge<.28;
       const avoided=!inside || airborne || dodged;
-      e.phase="recover"; e.exposed=avoided; e.time=e.boss?(avoided?1.65:1.02):.91;
+      e.phase="recover"; e.exposed=avoided; e.time=guarded(e)?(avoided?1.65:1.02):.91;
       emit("stomp",e);
-      if (avoided && e.boss) {
+      if (avoided && guarded(e)) {
         if (inside || distance(q,e)<profile.radius+1.8) {
           q.focus=Math.min(100,q.focus+(dodged?35:25));
           if (dodged) q.perfect++;
         }
-        tell(dodged ? "Perfect dodge! Strike now!" : "Guardian open! Strike now!");
+        tell(dodged ? "Perfect dodge! Strike now!" : "Guard open! Strike now!");
         emit("counter",e);
       } else if (!avoided && !q.inv) {
         q.hp--; q.inv=1.24; emit("hurt",q);

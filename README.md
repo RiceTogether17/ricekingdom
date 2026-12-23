@@ -1,6 +1,6 @@
 # Rice Kingdom • The Lost Bell
 
-A short third-person 3D adventure starring Riku and Giri. Find five of eight golden grains, defeat the little dinosaur, cross the bridge and challenge the two-phase shrine guardian. Walk up to the bell after defeating the guardian. Collect all eight grains for an extra challenge.
+A short third-person 3D adventure starring Riku and Giri. Find five of eight golden grains, defeat the little dinosaur, clear a four-dino village squad, cross the bridge and defeat its captain, then challenge the two-phase shrine guardian. Walk up to the bell after defeating the guardian. Collect all eight grains for an extra challenge.
 
 ## Run
 
@@ -23,7 +23,7 @@ On a phone or tablet, the move pad comes to your thumb wherever it lands in the 
 
 ## Combat design
 
-The opening enemy teaches light combos. The guardian blocks ordinary attacks except after a missed attack or a charged cut that breaks its recovering guard; its second phase alternates earth stomps and tail sweeps. A full Storm meter enables one dramatic area strike. Combat is deterministic and frame-rate independent. Tests cover blade contact timing, combo buffering, dodges, charged attacks, meter spending, checkpoint retries, rejected blind attack spam, and no-damage playthroughs at four simulation rates. This is the combat foundation rather than the expanded crowd campaign.
+The opening enemy teaches light combos. The guardian blocks ordinary attacks except after a missed attack or a charged cut that breaks its recovering guard; its second phase alternates earth stomps and tail sweeps. A full Storm meter enables one dramatic area strike. Combat is deterministic and frame-rate independent. Tests cover blade contact timing, combo buffering, dodges, charged attacks, meter spending, checkpoint retries, rejected blind attack spam, and no-damage playthroughs at four simulation rates. The village squad has a scout pair, a rushing dino and a shield-bearing defender. Troops fan out, warn one at a time, react to a blade hit, and can be caught together in sweeping cuts and Storm. The bridge captain has a guarded duel of its own. Both battles must be cleared before the shrine gate opens. Low-cost batched miniature enemy rigs preserve the original two dino models, Riku and Giri. This is the tactical combat chapter, before the expanded branching campaign.
 
 ## Graphics
 
@@ -43,7 +43,7 @@ Auto starts from device capabilities and adjusts resolution and quality with sus
 
 `npm test` runs the quest, camera, touch control, bell and model tests in Node without a browser.
 
-This first playable chapter has a smooth follow camera with a wider view at the big dino, one short route, two encounters and a replay screen. A shrine checkpoint survives a guardian retry within the current session; a fresh run resets the village. The scenery, dinos and animation poses are procedural; Riku and Giri use reference-derived textured 3D meshes. There are no accounts, analytics or remote saves.
+This first playable chapter has a smooth follow camera with a wider view at the big dino, one short route, two encounters and a replay screen. Bridge and shrine checkpoints survive retries within the current session; a fresh run resets the village. The scenery, dinos and animation poses are procedural; Riku and Giri use reference-derived textured 3D meshes. There are no accounts, analytics or remote saves.
 
 ## Characters
 

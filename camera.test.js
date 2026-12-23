@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { create, coins } from "./quest.js";
-import { followCamera, occlusion, fadeFor, screenBox, RIKU, LITTLE, BIG, LANE } from "./camera.js";
+import { followCamera, occlusion, fadeFor, screenBox, RIKU, LITTLE, BIG, LANE, target } from "./camera.js";
 import { ropes, ropePoint, ropeShown } from "./festival.js";
 
 const screens = [
@@ -28,7 +28,7 @@ function settle(q, s, frames = 150) {
 const project = (cam, x, y, z) => new T.Vector3(x, y, z).project(cam);
 
 function fight(big, gap, angle, x) {
-  const q = create();
+  const q = create({squads:false});
   if (big) {
     for (let i = 0; i < 5; i++) q.collected.add(i);
     q.foes[0].hp = 0;
@@ -65,7 +65,7 @@ test("each dino is seen past Riku's shoulder, and Riku fades if he still covers 
 test("while exploring, Riku stands off centre and the lane ahead is open", () => {
   for (const s of screens)
     for (const x of [-3, 0, 3]) {
-      const q = create();
+      const q = create({squads:false});
       q.foes[0].hp = 0;
       q.x = x;
       q.z = 8;
@@ -84,7 +84,7 @@ test("while exploring, Riku stands off centre and the lane ahead is open", () =>
 
 test("the camera does not swap shoulders while Riku weaves along the lane", () => {
   for (const s of screens) {
-    const q = create();
+    const q = create({squads:false});
     q.foes[0].hp = 0;
     q.z = 9;
     const cam = new T.PerspectiveCamera(46, s.aspect, 0.1, 145);
@@ -102,12 +102,12 @@ test("the camera does not swap shoulders while Riku weaves along the lane", () =
 });
 
 test("the camera settles back to the usual view after the dino is beaten", () => {
-  const near = create();
+  const near = create({squads:false});
   near.z = 1.5;
-  const beaten = create();
+  const beaten = create({squads:false});
   beaten.z = 1.5;
   beaten.foes[0].hp = 0;
-  const away = create();
+  const away = create({squads:false});
   away.z = 8;
   away.foes[0].hp = 0;
   for (const s of screens) {
@@ -120,7 +120,7 @@ test("no lantern rope crosses the view close to the camera", () => {
   const problems = new Set();
   for (const s of screens)
     for (let z = 10; z >= -26; z -= 0.5) {
-      const q = create();
+      const q = create({squads:false});
       q.z = z;
       if (z < -15.9) {
         for (let i = 0; i < 5; i++) q.collected.add(i);
@@ -150,7 +150,7 @@ test("the ending shot shows both Riku and the bell", async () => {
   const { BELL } = await import("./bell.js");
   for (const s of screens)
     for (const x of [-0.8, 0, 0.8]) {
-      const q = create();
+      const q = create({squads:false});
       for (let i = 0; i < 5; i++) q.collected.add(i);
       q.foes[0].hp = q.foes[1].hp = 0;
       q.x = x;
@@ -173,4 +173,31 @@ test("the ending shot shows both Riku and the bell", async () => {
         bell.x > Math.min(left.x, right.x) && bell.x < Math.max(left.x, right.x) && bell.y < top.y;
       assert.ok(!covered, `Riku stands in front of the bell: ${where}`);
     }
+});
+
+test("squad camera selects the charging threat and keeps its wider crowd shot",()=>{
+  const q=create();q.foes[0].hp=0;q.z=1.5;
+  const squad=q.foes.slice(2,6);squad[1].phase="charge";
+  const lock=target(q);assert.equal(lock.foe,squad[1]);assert.equal(lock.crowd,true);
+  for(const screen of screens){
+    const cam=settle(q,screen);
+    const a=screenBox(cam,q.x,q.z,RIKU),b=screenBox(cam,lock.foe.x,lock.foe.z,LITTLE);
+    assert.ok(a.every(Number.isFinite)&&b.every(Number.isFinite));
+    assert.ok(cam.position.y>3.4,screen.name+" crowd shot raised");
+    assert.ok(onScreen(a),screen.name+" Riku fits");
+    assert.ok(onScreen(b),screen.name+" charging dino fits");
+  }
+});
+
+test("captain overhead two-shot avoids hiding the duel behind Riku",()=>{
+  for(const screen of screens){
+    const q=create();q.foes[0].hp=0;q.foes.slice(2,6).forEach(e=>e.hp=0);
+    q.z=-12;q.x=0;const c=q.foes[6];c.z=-13.65;c.x=0;c.phase="charge";
+    const lock=target(q);assert.ok(lock.captain);
+    const cam=settle(q,screen);
+    const b=screenBox(cam,c.x,c.z,lock.size);
+    assert.ok(onScreen(b),screen.name+" captain fits");
+    const cover=occlusion(cam,q,c,lock.size);
+    assert.ok(cover<.7,screen.name+" captain remains readable: "+cover);
+  }
 });
