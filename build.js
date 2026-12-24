@@ -15,7 +15,10 @@ const html = fs
     "<!--bundle-->",
     () =>
       "<!--" +
-      fs.readFileSync("node_modules/three/LICENSE", "utf8") +
+      ["three", "three.quarks", "quarks.core"]
+        .filter((name) => fs.existsSync(`node_modules/${name}/LICENSE`))
+        .map((name) => `${name}\n` + fs.readFileSync(`node_modules/${name}/LICENSE`, "utf8"))
+        .join("\n") +
       "--><script>" +
       result.outputFiles[0].text +
       "</script>",
