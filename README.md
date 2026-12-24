@@ -6,7 +6,7 @@ A third-person 3D action adventure starring Riku and Giri. Clear the lantern amb
 
 Use Node.js 22 or newer. Run `npm ci`, then `npm start` and open http://127.0.0.1:8080. Restart after source edits. Run `npm test` for the quest simulation tests.
 
-Run `npm run build` to create a self-contained `dist/index.html`. Open the built file in a WebGL 2 browser or serve the dist folder over HTTPS. The root HTML is the build template. Three.js, its licence, procedural geometry, textures and sound generation are included in the build. There are no runtime downloads.
+Run `npm run build` to create a self-contained `dist/index.html`. Open the built file in a WebGL 2 browser or serve the dist folder over HTTPS. The root HTML is the build template. Three.js and three.quarks, their licences, procedural geometry, textures and sound generation are included in the build. There are no runtime downloads.
 
 ## Controls
 
@@ -46,6 +46,7 @@ Auto starts from device capabilities and adjusts resolution and quality with sus
 - `festival.js` hangs the lantern ropes and hides each rope once the camera is nearly under it.
 - `roofs.js` builds the swept temple roofs: a hipped roof that falls in a curve from the ridge, lifts at the four corners and carries rows of tile ribs, plus a plain version for far houses and distant pagodas, and the gate beams that sweep up at both ends. Houses, the shrine hall, the bell frame, the distant pagodas and both red gates use it. Low graphics uses fewer tile ribs so the scene keeps about the same triangle count as before.
 - `stones.js` shapes the rounded river stones along the banks: smooth icospheres with a few soft bumps and a flat base, in grey and mossy green. Low graphics uses fewer faces.
+- `vfx.js` adds particle effects with three.quarks (MIT licence, version 0.16.0, which supports this three.js): a sword trail that follows the tip of Riku's blade, four burning braziers at the corners of the shrine court, a golden spark swirl for the Golden Rice Storm and green motes for Giri's ward and the Jade Seal. All effects share one batched renderer; counts drop on Low graphics and with reduced motion.
 - `layout.js` holds the trailhead positions (fence, lanterns, paving) that both the village and the camera test use. The fence sits behind the starting camera, so the first view down the lantern path is clear; a camera test checks this.
 
 `npm test` runs the quest, camera, touch control, bell, name card, sound and model tests in Node without a browser. The sound tests use a stand-in for the browser's audio engine that rejects the mistakes a real one throws on.
