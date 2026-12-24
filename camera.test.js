@@ -242,3 +242,29 @@ test("the guardian camera stays high and north-up when the player circles",()=>{
     assert.ok(covered<.5,"guardian hidden at angle "+a+" coverage "+covered);
   }
 });
+
+test("the first view down the lantern path has no fence or lantern in front of the camera", async () => {
+  const { TRAILHEAD } = await import("./layout.js");
+  for (const s of screens)
+    // Riku on the paved path, which is 5.7 wide; the lanterns stand just off it.
+    for (const x of [-2.2, -1, 0, 1, 2.2])
+      for (const z of [22, 23, 24]) {
+        const q = create({ chapter: true });
+        q.x = x;
+        q.z = z;
+        const cam = settle(q, s, 200);
+        const props = [
+          ...[-4.4, 0, 4.4].map((px) => [px, 0.6, TRAILHEAD.fence]),
+          ...TRAILHEAD.lanterns.flatMap((lz) => [-3.34, 3.34].map((lx) => [lx, 1.2, lz])),
+        ];
+        for (const [px, py, pz] of props) {
+          const v = project(cam, px, py, pz);
+          const seen = Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1;
+          const near = Math.hypot(px - cam.position.x, pz - cam.position.z) < 3.5;
+          assert.ok(!(seen && near), `prop at (${px}, ${pz}) fills the view: ${s.name}, Riku at ${x}, ${z}`);
+          const b = screenBox(cam, q.x, q.z, RIKU);
+          const overRiku = v.x > b[0] && v.x < b[2] && v.y > b[1] && v.y < b[3];
+          assert.ok(!(seen && overRiku && pz > q.z), `prop in front of Riku at (${px}, ${pz}): ${s.name}, Riku at ${x}, ${z}`);
+        }
+      }
+});

@@ -28,7 +28,7 @@ The opening enemy teaches light combos. The guardian blocks ordinary attacks exc
 
 ## Graphics
 
-Auto starts from device capabilities and adjusts resolution and quality with sustained frame times. Low uses antialiased direct rendering, baked shading, contact shadows and shared character softbox reflections. Medium adds sky reflections, light shafts, bloom and colour grading on supported devices. High increases shadow resolution and adds depth of field at the bell. The title retains Medium or High hero geometry, while the single-actor gallery uses the full High mesh even if the gameplay renderer is on Low. Characters uses fixed softbox studio lighting without cinematic post-processing to show the actual geometry. Select a level on the title screen to lock the effects tier. Auto still adjusts render scale within that level. The game stops drawing when hidden.
+Auto starts from device capabilities and adjusts resolution and quality with sustained frame times. Low uses antialiased direct rendering, baked shading, contact shadows and shared character softbox reflections. Medium adds sky reflections, light shafts, bloom and colour grading on supported devices. High increases shadow resolution and adds depth of field at the bell. The title retains Medium or High hero geometry, while the single-actor gallery uses the full High mesh even if the gameplay renderer is on Low. Characters uses fixed softbox studio lighting without cinematic post-processing to show the actual geometry. Select a level on the title screen to lock the effects tier. Auto still adjusts render scale within that level. The game stops drawing when hidden. The graphics menu uses a dark styled list so its options stay readable on phones. A defeated dino bursts into a puff of smoke and gold sparks, larger for the bridge captain and the shrine guardian.
 
 ## Project structure
 
@@ -44,6 +44,7 @@ Auto starts from device capabilities and adjusts resolution and quality with sus
 - `audio.js` makes the sound effects from filtered noise and falling tones: a different swish for each sword cut, a thump and crack for hits, a ring for blocks, a big drum for stomps and a gong for name cards. `soundtrack.js` adds taiko drums to fights, a slower beat at the shrine, and quiet crickets and wind while exploring. Nothing is downloaded.
 - `bell.js` builds the temple bell, its frame and striker, and times the ending: the bell drops into its frame when the guardian falls, and the striker rings it once Riku reaches it.
 - `festival.js` hangs the lantern ropes and hides each rope once the camera is nearly under it.
+- `layout.js` holds the trailhead positions (fence, lanterns, paving) that both the village and the camera test use. The fence sits behind the starting camera, so the first view down the lantern path is clear; a camera test checks this.
 
 `npm test` runs the quest, camera, touch control, bell, name card, sound and model tests in Node without a browser. The sound tests use a stand-in for the browser's audio engine that rejects the mistakes a real one throws on.
 

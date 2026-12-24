@@ -1,5 +1,6 @@
 import {festival, wetLane, lilies} from "./festival.js";
 import {pick} from "./quality.js";
+import { TRAILHEAD } from "./layout.js";
 import * as T from "three";
 import {
   group,
@@ -352,17 +353,20 @@ export function village(scene) {
     }
   }
   // Lantern approach and the hidden Jade Garden: real walkable surfaces.
-  box(g,0x413634,0,-1.04,21.5,12,1.88,9);
-  box(g,land,0,-.13,21.5,12.1,.26,9);
-  box(g,pavingMat,0,-.032,21.5,5.7,.09,9);
+  // The ground runs on past the start, so the camera behind Riku stands on the
+  // path and the trailhead fence and its lanterns sit behind the camera, not
+  // across the bottom of the first view.
+  box(g,0x413634,0,-1.04,TRAILHEAD.groundZ,12,1.88,TRAILHEAD.groundDepth);
+  box(g,land,0,-.13,TRAILHEAD.groundZ,12.1,.26,TRAILHEAD.groundDepth);
+  box(g,pavingMat,0,-.032,TRAILHEAD.groundZ,5.7,.09,TRAILHEAD.groundDepth);
   for(const side of [-1,1]){
-    for(const z of [18.2,22.7,25.2])lantern(g,side*3.34,z);
+    for(const z of TRAILHEAD.lanterns)lantern(g,side*3.34,z);
     maple(g,side*5.25,21.8,.82);
     for(let i=0;i<12;i++)box(g,0x625648,side*2.9,.025,17.3+i*.68,.27,.16,.62);
   }
-  // Low fence marks the trailhead without a huge overhead beam in the phone camera.
-  for(const x of [-4.4,-2.2,0,2.2,4.4])box(g,wood,x,.45,24.75,.16,.9,.16);
-  box(g,red,0,.62,24.75,9.1,.16,.19);
+  // Low fence marks the trailhead.
+  for(const x of [-4.4,-2.2,0,2.2,4.4])box(g,wood,x,.45,TRAILHEAD.fence,.16,.9,.16);
+  box(g,red,0,.62,TRAILHEAD.fence,9.1,.16,.19);
   // Raised stone courtyard joins the existing island without crossing water.
   box(g,0x413634,8.65,-.85,7.15,8.2,1.6,5.8);
   box(g,pavingMat,8.65,-.025,7.15,8.2,.09,5.8);
