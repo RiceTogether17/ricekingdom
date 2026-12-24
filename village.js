@@ -2,6 +2,7 @@ import {festival, wetLane, lilies} from "./festival.js";
 import {pick} from "./quality.js";
 import { TRAILHEAD } from "./layout.js";
 import { sweptRoof, farRoof, bentBeam, roofHeight } from "./roofs.js";
+import { stone } from "./stones.js";
 import * as T from "three";
 import {
   group,
@@ -160,6 +161,7 @@ const EAVE = 2.86;
 let nearRoof, templeRoof, skyline;
 // Small gold knobs on the roof tips need few faces.
 const knob = new T.SphereGeometry(1, 8, 6);
+const lanternBody = new T.SphereGeometry(1, 12, 9);
 function house(g, x, z, floors) {
   nearRoof ??= sweptRoof({ rows: pick(4, 6, 8), tile: pick(0.5, 0.36, 0.3) });
   // The shrine hall gets deeper eaves and a stronger upturn than the houses.
@@ -176,7 +178,9 @@ function house(g, x, z, floors) {
       box(h, paper, j * 1.73, 1.46, 1.778, 0.876, 1.36, 0.069);
       for (let k = 0; k < 4; k++)
         box(h, wood, j * 1.73, 0.82 + k * 0.44, 1.85, 0.91, 0.069, 0.07);
-      ball(h, 0xc03b18, j * 2.4, 2.25, 2.12, 0.338, 0.478, 0.338, true);
+      // Round red paper lantern with dark caps at the porch corners.
+      mesh(h, lanternBody, 0xc03b18, j * 2.4, 2.25, 2.12).scale.set(0.3, 0.4, 0.3);
+      for (const c of [-1, 1]) tube(h, wood, j * 2.4, 2.25 + c * 0.39, 2.12, 0.13, 0.07, 0.13, 8);
     }
     box(h, wood, 0, 1.14, 1.8, 1.98, 2.28, 0.137);
     for (let j = -3; j <= 3; j++)
@@ -235,6 +239,7 @@ function gate(g, z) {
 export function village(scene) {
   const g = group(scene);
   const pavingMat = paving();
+  const pebbles = [1, 2, 3, 4].map((n) => stone(n, pick(1, 2, 2)));
   const land=mossyEarth();
   const leavesPos=[],leavesIndex=[];
   // Four sharply tapered curved ribbons (32 triangles per clump). Organic
@@ -323,17 +328,17 @@ export function village(scene) {
           0.13,
           0.64,
         );
-        ball(
+        // Rounded bank stones, some with a mossy top colour.
+        const rock = mesh(
           g,
-          0x404a40,
+          pebbles[i % pebbles.length],
+          i % 3 ? 0x4a5049 : 0x56603f,
           side * (4.9 + rand() * 0.51),
-          0,
+          0.05,
           z - 10.66 + i * 0.666,
-          0.56,
-          0.21 + rand() * 0.76,
-          0.53,
-          true,
         );
+        rock.scale.set(0.56, 0.24 + rand() * 0.55, 0.53);
+        rock.rotation.y = i * 2.399;
       }
     for (const s of [-1, 1]) {
       for (let j=0;j<5;j++) if(z!==-22||z-9+j*4.5>-16)lantern(g,s*3.34,z-9+j*4.5);
