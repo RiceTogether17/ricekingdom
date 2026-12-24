@@ -726,6 +726,9 @@ export function hero(scene, giri = false, bakedRiku = null) {
     tails = [];
   if (bakedRiku?.integrated) {
     body.add(bakedRiku.model);
+    // Match the reference's slightly broader Giri silhouette; no change to
+    // face textures, hat, ears or arm weights. Scale the entire skin/rig.
+    if(giri)bakedRiku.model.scale.x=1.04;
     const blade = group(root, 0, 0.705, 0);
     blade.visible = false;
     const grip = giri ? undefined : buildKatana(body, blade, false, true);

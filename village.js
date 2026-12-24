@@ -16,11 +16,10 @@ import {
   paint,
   texture,
 } from "./models.js";
-import { paving, fibres, glowMap,weathered } from "./atmosphere.js";
+import { paving, fibres, glowMap,weathered,mossyEarth,shrineStone } from "./atmosphere.js";
 const red = 0xc3361b,
   wood = 0x542d23,
-  roof = 0x203341,
-  grass = 0x314234;
+  roof = 0x203341;
 const bark = fibres();
 const timber=weathered("bark")
 for (const colour of [wood, roof, red, 0x623124, 0x773c28]) {
@@ -48,27 +47,26 @@ const pool = new T.MeshBasicMaterial({
   depthWrite: false,
 });
 const leaves = texture(256, 256, (c) => {
-  for (let i = 0; i < 800; i++) {
-    const angle = rand() * pi * 2,
-      r = rand() ** 0.65 * 117;
-    c.fillStyle = ["#ba321a", "#f48031", "#8e2318", "#da4723", "#ffb333"][
-      i % 5
-    ];
+  // Layered maple clusters with larger pointed leaf silhouettes. Vary hue
+  // within the canopy, instead of a flat sheet of uniform orange dots.
+  for(let i=0;i<525;i++){
+    const a=rand()*pi*2,r=rand()**.67*114;
+    const x=128+Math.cos(a)*r,y=128+Math.sin(a)*r*.89;
+    const size=3.3+rand()*5.7;
+    c.save();c.translate(x,y);c.rotate(rand()*2*pi);
+    c.fillStyle=["#8e311b","#c54d28","#d77031","#a94223","#e69140","#ad522a"][i%6];
     c.beginPath();
-    c.ellipse(
-      128 + Math.cos(angle) * r,
-      128 + Math.sin(angle) * r,
-      3 + rand() * 5,
-      2 + rand() * 2,
-      angle + rand(),
-      0,
-      pi * 2,
-    );
-    c.fill();
+    for(let k=0;k<10;k++){
+      const angle=k*2*pi/10,rad=k%2?size*.42:size;
+      c.lineTo(Math.sin(angle)*rad,Math.cos(angle)*rad);
+    }
+    c.closePath();c.fill();
+    if(i%4===0){c.strokeStyle="#f8b25b70";c.lineWidth=.65;c.beginPath();c.moveTo(0,-size*.6);c.lineTo(0,size*.88);c.stroke();}
+    c.restore();
   }
 });
 leaves.emissiveMap=leaves.map;
-leaves.emissive.setRGB(.48,.12,.025);
+leaves.emissive.setRGB(.29,.075,.021);
 leaves.side = T.DoubleSide;
 leaves.transparent = false;
 leaves.alphaTest = 0.42;
@@ -233,6 +231,24 @@ function gate(g, z) {
 export function village(scene) {
   const g = group(scene);
   const pavingMat = paving();
+  const land=mossyEarth();
+  const leavesPos=[],leavesIndex=[];
+  // Four sharply tapered curved ribbons (32 triangles per clump). Organic
+  // rice shoots rather than rows of solid geometric spikes.
+  for(let l=0;l<4;l++){
+    const ang=l*2.399,dx=Math.cos(ang),dz=Math.sin(ang),base=leavesPos.length/3;
+    for(let k=0;k<=4;k++){
+      const f=k/4,w=.062*Math.sin(Math.PI*f)**.65+.009*(1-f);
+      const r=.10*f+.31*f*f,y=(.78-.10*l)*f-.14*f*f*f;
+      leavesPos.push(dx*r-dz*w,y,dz*r+dx*w, dx*r+dz*w,y,dz*r-dx*w);
+      if(k>0){const n=base+k*2;leavesIndex.push(n-2,n-1,n,n-1,n+1,n);}
+    }
+  }
+  const riceClump=new T.BufferGeometry();
+  riceClump.setAttribute("position",new T.Float32BufferAttribute(leavesPos,3));
+  riceClump.setIndex(leavesIndex);riceClump.computeVertexNormals();
+  for(const colour of [0x859b44,0x9caa51,0xabb360,0x789648])paint(colour).side=T.DoubleSide;
+  const fieldPaddies=new T.MeshStandardMaterial({color:0x486f54,roughness:.5,metalness:.14});
   const lanterns=festival(scene);
   const flowers=lilies(scene);
   wetLane(pavingMat);
@@ -272,7 +288,7 @@ export function village(scene) {
   box(g, water, 0, -0.53, -7, 90, 0.18, 90);
   for (const z of [6, -22]) {
     box(g, 0x413634, 0, -1.04, z, 20, 1.88, 22);
-    box(g, grass, 0, -0.13, z, 20.1, 0.26, 22);
+    box(g, land, 0, -0.13, z, 20.1, 0.26, 22);
     // The shrine has a broad open court rather than a narrow village lane.
     if(z===6)box(g,pavingMat,0,-.032,z,5.15,.09,22);
     else box(g,pavingMat,0,-.032,-13.6,5.15,.09,5.2);
@@ -323,25 +339,21 @@ export function village(scene) {
         const x = s * (12.54 + i * 4.81),
           y = i * 0.74;
         box(g, 0x30432d, x, y - 0.68, z, 4.83, 1.26, 22);
-        box(g, 0x21474d, x, y - 0.07, z, 4.31, 0.088, 21.5);
-        for (let j = 0; j < 96; j++)
-          tube(
-            g,
-            j % 2 ? 0xb6893a : 0x756b28,
-            x + (j % 4) - 1.54,
-            y + 0.307,
-            z - 10 + Math.floor(j / 4) * 0.866,
-            0.02,
-            0.81,
-            0.21,
-            4,
-          );
+        box(g, fieldPaddies, x, y - 0.07, z, 4.31, 0.088, 21.5);
+        for (let j = 0; j < 96; j++) {
+          const plant=mesh(g,riceClump,[0x859b44,0x9caa51,0xabb360,0x789648][j%4],
+            x+(j%4)-1.54+.14*Math.sin(j*13.5),y-.019,
+            z-10+Math.floor(j/4)*.866+.12*Math.cos(j*12.7));
+          plant.rotation.y=j*2.399;
+          plant.scale.setScalar(.78+.27*Math.sin(j*4.13)**2);
+        }
+
       }
     }
   }
   // Lantern approach and the hidden Jade Garden: real walkable surfaces.
   box(g,0x413634,0,-1.04,21.5,12,1.88,9);
-  box(g,grass,0,-.13,21.5,12.1,.26,9);
+  box(g,land,0,-.13,21.5,12.1,.26,9);
   box(g,pavingMat,0,-.032,21.5,5.7,.09,9);
   for(const side of [-1,1]){
     for(const z of [18.2,22.7,25.2])lantern(g,side*3.34,z);
@@ -407,17 +419,17 @@ export function village(scene) {
   // duel from either side without trees, lamp bodies or grass masking tells.
   const courtMat=new T.MeshStandardMaterial({color:0x514c45,roughness:.91,metalness:.03});
   box(g,courtMat,0,.012,-21.8,11.9,.035,11.7);
-  const stoneMats=[0x81786c,0x8b8172,0x928679,0x877e71,0x9b8c79].map(color=>new T.MeshStandardMaterial({color,roughness:.92}));
+  const stoneMats=[0xb3a799,0xb6aa9c,0xbcaf9f,0xaea597,0xc0ad98].map(color=>new T.MeshStandardMaterial({color,roughness:.92}));
   // Small tonal variations are intentional, not random geometry noise. Add
   // subtle wear to all tiles with a shared map, without generating new assets.
-  const worn=weathered("stone");
+  const worn=shrineStone();
   for(const mat of stoneMats){mat.map=worn.map;mat.normalMap=worn.normalMap;mat.normalScale.set(.16,.16);}
   for(let iz=0;iz<12;iz++)for(let ix=0;ix<12;ix++){
     const x=-5.5+ix,z=-27.3+iz;
     box(g,stoneMats[(ix*17+iz*11+ix*iz)%stoneMats.length],x,.035,z,.968,.022,.968);
   }
   // A darker medallion and engraved rice crest form a readable battle stage.
-  const disc=new T.MeshStandardMaterial({color:0x706758,map:worn.map,roughness:.93});
+  const disc=new T.MeshStandardMaterial({color:0x857761,map:worn.map,normalMap:worn.normalMap,roughness:.85});
   const rimMat=new T.MeshStandardMaterial({color:0x504940,roughness:.82});
   const courtSurfaces=new Set([courtMat,disc,rimMat,...stoneMats]);
   tube(g,rimMat,0,.073,-21.8,4.48,.027,4.48,64);
@@ -479,6 +491,19 @@ export function village(scene) {
       0.012,
       0.39,
     ).rotation.y = a;
+  }
+  const ornamentMat=new T.MeshStandardMaterial({color:0x8c7654,roughness:.68,metalness:.1});
+  for(const side of [-1,1]){
+    for(const z of [-26.65,-17.08]){
+      const rosette=group(g,side*4.95,.055,z);
+      const disk=mesh(rosette,new T.RingGeometry(.24,.34,32),ornamentMat,0,0,0);
+      disk.rotation.x=-pi/2;
+      for(let i=0;i<6;i++){
+        const a=i*pi/3;
+        const petal=mesh(rosette,new T.CircleGeometry(.1,12),ornamentMat,.14*Math.cos(a),0,.14*Math.sin(a));
+        petal.rotation.x=-pi/2;
+      }
+    }
   }
   // Moonlit silvergrass at the outer edges of each safe path.
   const tufts=new T.Group()

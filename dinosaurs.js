@@ -1,5 +1,6 @@
 import {pick} from "./quality.js";
 import {relief} from "./atmosphere.js"
+import {pearlEnvironment} from "./visualMaterials.js"
 import * as T from "three";
 import { ball, group, box, batch, texture, pi, rand, mesh, tube } from "./models.js";
 import {
@@ -51,7 +52,8 @@ function hide(boss) {
   });
   m.normalMap=relief(scales,.68);m.roughnessMap=scales;
   m.bumpScale = 0.021;
-  m.roughness = 0.79;
+  m.roughness = boss?.65:.72;
+  m.envMap=pearlEnvironment();m.envMapIntensity=boss?.26:.18;
   return finish(m, 0.29);
 }
 function fang(g, x, y, z, dir, size) {

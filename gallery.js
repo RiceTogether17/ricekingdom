@@ -5,18 +5,18 @@ import { group, mesh, tube, pi } from "./models.js";
 
 // Show the actual gameplay rigs under fixed studio lighting. Return them to
 // the village when leaving so we never allocate a second set of meshes.
-export function gallery(actors, scene, present) {
+export function gallery(actors, scene, present, hdr=true) {
   const stage = new T.Scene(),
     cam = new T.PerspectiveCamera(31, 1, 0.05, 40);
   const turntable = group(stage);
   const el = (id) => document.getElementById(id);
   const panel = el("gallery");
   const names = ["Riku", "Giri", "Little Dino", "Big Dino"];
-  const sun = new T.DirectionalLight(0xffebd8, 1.65);
+  const sun = new T.DirectionalLight(0xfff0e5, 1.75);
   sun.position.set(-3, 4, 4);
-  const rim = new T.DirectionalLight(0xf1e9ff, 1.25);
+  const rim = new T.DirectionalLight(0xfff1e8, 1.40);
   rim.position.set(2, 3, -3);
-  stage.add(sun, rim, new T.HemisphereLight(0xf2edec, 0xe0c0a8, .57));
+  stage.add(sun, rim, new T.HemisphereLight(0xfff6ed, 0xcdb8ac, .54));
   // Original studio softboxes in a tiny equirectangular lighting map.
   // High rice kernels now reflect broad highlights like the reference
   // photos, with no image fetch or fake baked highlight painted on them.
@@ -31,7 +31,7 @@ export function gallery(actors, scene, present) {
   }
   const studio=new T.DataTexture(px,w,h,T.RGBAFormat,T.FloatType);
   studio.mapping=T.EquirectangularReflectionMapping;studio.needsUpdate=true;
-  stage.environment=studio;stage.environmentIntensity=.67;
+  if(hdr){stage.environment=studio;stage.environmentIntensity=.67;}
   stage.userData.studio=true;
   const bg = document.createElement("canvas");
   bg.width = bg.height = 256;
@@ -93,7 +93,7 @@ export function gallery(actors, scene, present) {
     // Display both reference-derived rice balls at the same studio height,
     // independent of Giri’s smaller in-world presentation scale.
     turntable.scale.setScalar(index<2&&actors[index].integrated ? 1/root.scale.x : [1,0.956,1.16,0.495][index]);
-    yaw = -0.29;
+    yaw = 0;
     tilt = 0.025;
   }
   panel.onpointerdown = (e) => {
@@ -132,6 +132,8 @@ export function gallery(actors, scene, present) {
       turntable.rotation.y = yaw;
       if (index < 2) {
         poseHero(actor, index ? null : { walk: 0, y: 0, swing: 0 }, t, dt);
+        // A single close-up reference model is worth full geometry even in Low.
+        if(actor.integrated)actor.detail(2);
         actor.blade.visible = false;
         if (actor.integrated) actor.gripBone.scale.setScalar(1);
       } else {
@@ -151,7 +153,7 @@ export function gallery(actors, scene, present) {
       cam.fov = index < 2 ? 16 : 31;
       const distance =
         index < 2
-          ? Math.max(9.2, 8.7 / cam.aspect)
+          ? Math.max(9.2, 7.85 / cam.aspect)
           : Math.max(5.25, 4.8 / cam.aspect);
       cam.position.set(
         0,

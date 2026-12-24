@@ -117,8 +117,8 @@ export function wetLane(material) {
       float streak=exp(-3.8*abs(sideDist-1.84+.68*wn.x));
       float broken=pow(max(.0,1.-abs(wn.z)*3.),4.)*wetness;
       vec3 goldLight=vec3(1.,.235,.035);
-      outgoingLight*=vec3(.21,.32,.48);
-      outgoingLight+=goldLight*(pool*.84+streak*broken*(.31+pool*2.));
+      outgoingLight*=vec3(.58,.63,.68);
+      outgoingLight+=goldLight*(pool*.54+streak*broken*(.22+pool*1.45));
       outgoingLight+=vec3(.043,.21,.32)*broken*exp(-1.4*sideDist);
       #include <opaque_fragment>
     `)
