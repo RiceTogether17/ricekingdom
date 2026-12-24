@@ -1,7 +1,7 @@
 import {festival, wetLane, lilies} from "./festival.js";
 import {pick} from "./quality.js";
 import { TRAILHEAD } from "./layout.js";
-import { sweptRoof, farRoof, bentBeam } from "./roofs.js";
+import { sweptRoof, farRoof, bentBeam, roofHeight } from "./roofs.js";
 import * as T from "three";
 import {
   group,
@@ -200,6 +200,12 @@ function house(g, x, z, floors) {
       for (const t of [-1, 1])
         mesh(h, knob, gold, s * (w - 0.06), EAVE + lift + 0.01, t * (d - 0.05)).scale.setScalar(0.075);
     }
+    // Round gold tile ends along the front and back eaves (Medium and High).
+    if (pick(false, true, true)) for (let x = -w + 0.55; x < w - 0.3; x += 1.1)
+      for (const t of [-1, 1]) {
+        const y = EAVE + roofHeight({ rise: height, lift }, 0, Math.abs(x) / w, 1) - 0.02;
+        mesh(h, knob, gold, x, y, t * (d + 0.01)).scale.set(0.07, 0.07, 0.03);
+      }
   }
   tube(g, gold, x, 2.69 * floors + 1.82, z, 0.02, 1.74, 0.153);
 }

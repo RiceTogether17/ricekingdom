@@ -18,7 +18,7 @@ export function sweptRoof({
   rise = 1.25, // ridge height above the eave line
   lift = 0.42, // extra rise at the four corners
   tile = 0.3, // spacing of the tile ribs
-  rib = 0.028, // rib height
+  rib = 0.04, // rib height
   thick = 0.11, // eave thickness
   rows = 8, // segments from eave to ridge
   hip = 0.55, // how far the hips cut in: 1 is 45 degrees, 0 is a gable
