@@ -505,6 +505,7 @@
     #loading{z-index:6;background:#10171e;place-content:center;gap:14px;text-align:center}
 progress{accent-color:#eab65b;width:min(58vw,300px)}
 #settings{position:absolute;left:3vw;top:max(10px,env(safe-area-inset-top));background:#101622ee;border:1px solid #e9bc73;border-radius:5px;color:#ffdda5;padding:.6em;font:600 13px system-ui}
+
 @media (min-aspect-ratio: 1/1) and (max-width: 800px) {
   #cover {padding-left: 2vw}
   main {width:32vw}
@@ -531,6 +532,9 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
       #start:before,#start:after {content:"◆";font-size:.47em;vertical-align:middle;margin:0 1em;color:#ffca77}
       #cover p {color:#cfdae1;font-weight:400;font-size:clamp(10px,1.03vw,16px);line-height:1.7}
       #meet,#settings,#bar button {background:#07121ebb;border:1px solid #fbd29480;color:#ffe1ad}
+      /* Draw the graphics menu ourselves: some phone browsers paint native menus white, which hid the light text. */
+#settings{-webkit-appearance:none;appearance:none;padding-right:2.2em;background-image:linear-gradient(45deg,transparent 50%,#ffdda5 50%),linear-gradient(135deg,#ffdda5 50%,transparent 50%);background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+#settings option{background:#101622;color:#ffdda5}
       #bar .pill {background:linear-gradient(100deg,#04101ae6,#06142099);border:0;border-bottom:1px solid #dfaf66a1;border-radius:0}
       #goal {font-family:Georgia,serif;font-size:1.15em;letter-spacing:.03em}
       #bar #goal {background:linear-gradient(90deg,transparent,#061019cc 20% 80%,transparent)}

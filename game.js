@@ -191,6 +191,18 @@ const dustCloud=Array.from({length:10},()=>{
  puff.visible=false
  return puff
 })
+function defeatBurst(e){
+  puffAt(e)
+  const big=e.boss?1.8:e.role==="captain"?1.35:1
+  for(let i=0;i<pick(10,16,24);i++){
+    const p=sparks[seed++%sparks.length], a=i*2.399
+    p.visible=true
+    p.scale.set(.05*big,.05*big,.05*big)
+    p.position.set(e.x,.6*big,e.z)
+    p.userData={life:.75,dx:Math.sin(a)*1.6*big,dz:Math.cos(a)*1.6*big,dy:3.2+(i%5)*.7}
+  }
+  impact=Math.max(impact,reduced?0:.6)
+}
 function puffAt(pos){
  dustCloud.forEach((p,i)=>{
    p.position.set(pos.x+.58*Math.cos(i*2.4),.13,pos.z+.58*Math.sin(i*2.4))
@@ -612,6 +624,9 @@ function draw(dt) {
   ringBell(dt, time, !title && !q.foes[1].hp, ending, toll, cam);
   foes.forEach((f, i) => {
     const e = q.foes[i], r = rings[i], alive=e.hp>0, falling=e.fallen>0;
+    // A defeated dino bursts into golden rice and dust as it topples.
+    if(f.wasAlive&&!alive&&!title)defeatBurst(e)
+    f.wasAlive=alive
     const show=canShow(q,e)&&(!title||i<2)&&(alive||falling);
     r.shadow.visible=f.root.visible=show;
     f.root.rotation.z=falling ? (1-e.fallen/.55)*1.25 : 0;
