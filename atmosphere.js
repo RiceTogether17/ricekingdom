@@ -132,11 +132,12 @@ export function lighting(scene, renderer) {
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.outputColorSpace=T.SRGBColorSpace
   renderer.toneMappingExposure=1.08
-  scene.fog = new T.FogExp2(0x124864, 0.039);
-  const moon = new T.DirectionalLight(0x76dfff, 5.1);
+  scene.fog = new T.FogExp2(0x324d66, 0.039);
+  const moon = new T.DirectionalLight(0xb3d8ff, 3.1);
   moon.position.set(10, 16, -22);
   moon.target.position.set(0, 0, -8);
-  scene.add(moon, moon.target, new T.HemisphereLight(0x99c9f9, 0x58445d, .64));
+  const ambient=new T.HemisphereLight(0xc8dff3, 0x938375, 1.0);
+  scene.add(moon, moon.target, ambient);
   const key = new T.DirectionalLight(0xffbc77, 1.04);
   key.position.set(-5, 3, 4);
   scene.add(key);
@@ -168,15 +169,28 @@ export function lighting(scene, renderer) {
       vertexShader:
         "varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader: `varying vec3 dir;
+ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float noise(vec2 p){
+   vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+ }
  void main(){
  vec3 v=normalize(dir);
  vec2 p=(v.xy/max(.2,-v.z)-vec2(.113,.307));
  float d=length(p);
- vec3 hue=mix(vec3(.046,.23,.31),vec3(.001,.004,.027),smoothstep(.01,.51,v.y));
+ vec3 hue=mix(vec3(.045,.15,.23),vec3(.003,.007,.034),smoothstep(.01,.51,v.y));
  float cloud=sin(55.*v.y+3.*sin(8.*v.x))+sin(146.*v.y-14.*v.x)+.55*sin(320.*v.y+22.*v.x);
  hue+=vec3(.09,.44,.66)*exp(-d*5.7)*(.91+.09*cloud);
- vec3 pearl=vec3(2.05,2.46,2.48)*(.86+.14*sin(p.y*61.+sin(p.x*50.)));
- hue+=pearl*(1.-smoothstep(.112,.115,d))*(1.-.33*smoothstep(.7,2.6,cloud));
+ vec2 lunar=p/.113;
+ float mare=noise(lunar*3.8+vec2(5.4,1.1))*.64+noise(lunar*12.)*.25+noise(lunar*38.)*.11;
+ float sphere=sqrt(max(0.,1.-dot(lunar,lunar)));
+ float detail=.78+.32*smoothstep(.30,.80,mare)+.13*sphere;
+ vec3 pearl=vec3(1.07,1.14,1.18)*detail;
+ hue+=pearl*(1.-smoothstep(.112,.115,d))*(1.-.22*smoothstep(.7,2.6,cloud));
+ // Sparse quiet stars are only visible above the cloud bank.
+ vec2 cell=floor(v.xy*vec2(190.,120.)),fracp=fract(v.xy*vec2(190.,120.))-.5;
+ float stars=(1.-smoothstep(.035,.115,length(fracp)))*step(.986,hash(cell));
+ hue+=vec3(.30,.36,.43)*stars*smoothstep(.16,.5,v.y)*smoothstep(.14,.25,d);
  gl_FragColor=vec4(hue,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -261,12 +275,13 @@ export function lighting(scene, renderer) {
       if(m.visible)m.material.uniforms.strength.value=pick(0,.05,.094)*T.MathUtils.smoothstep(d,3,9)*(1+.14*Math.sin(t+i))
     })
     sky.position.copy(cam.position);
-    key.intensity=arena?2.1:title?1.9:1.18;
-    key.color.setHex(arena?0xffe8cb:0xffbc77);
-    moon.intensity=arena?3.5:5.1;
-    scene.fog.density=arena?.017:.039;
+    key.intensity=arena?1.95:title?2.25:1.55;
+    key.color.setHex(title?0xfff1e6:arena?0xffeee0:0xffd7af);
+    moon.intensity=arena?2.5:title?2.75:3.2;
+    ambient.intensity=arena?.88:title?.83:.84;
+    scene.fog.density=arena?.013:.031;
     fire.position.set(pos.x - 2.15, 2.2, pos.z + .8);
-    fire.intensity = arena?2.2:(title ? 8.5 : 4.2) + Math.sin(t * 4) * 0.23 + Math.min(1,impact) * 7;
+    fire.intensity = arena?1.6:(title ? 3.8 : 3.3) + Math.sin(t * 4) * 0.23 + Math.min(1,impact) * 7;
     mist.forEach((m, i) => {
       m.visible=!arena&&i%pick(4,2,1)===0;
       m.position.x = Math.sin(i * 21 + t * 0.133) * 7;
@@ -307,4 +322,46 @@ export function weathered(type){
  weather(c,n,36)
  })
  return {map,normalMap:relief(map,.48),roughnessMap:map,roughness:type==='red'?.47:.86}
+}
+
+// A terrain material from layered soil, fine grass blades and smooth mottling.
+// Batch geometry already shares UVs per surface; no extra terrain triangles.
+export function mossyEarth(){
+  const map=surface(512,(c,n)=>{
+    c.fillStyle="#71804d";c.fillRect(0,0,n,n);
+    for(let i=0;i<290;i++){
+      const x=rand()*n,y=rand()*n,r=18+76*rand();
+      const g=c.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,i%4===0?"#a69b5759":i%3===0?"#354b315a":"#627e434a");
+      g.addColorStop(1,"#586d3e00");c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
+    }
+    for(let i=0;i<7200;i++){
+      const x=rand()*n,y=rand()*n;
+      c.strokeStyle=["#30452c4d","#e3d78a40","#5d754d55","#9caa6c55"][i%4];
+      c.lineWidth=.7+rand()*1.4;c.beginPath();c.moveTo(x,y);
+      c.quadraticCurveTo(x+rand()*3-1,y+2,x+rand()*6-3,y+2+rand()*8);c.stroke();
+    }
+    weather(c,n,13);
+  });
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.repeat.set(4,5);
+  return new T.MeshStandardMaterial({color:0xa1b28b,map,normalMap:relief(map,.45),roughness:.94});
+}
+
+export function shrineStone(){
+  const map=surface(512,(c,n)=>{
+    c.fillStyle="#c6bca8";c.fillRect(0,0,n,n);
+    for(let i=0;i<220;i++){
+      const x=rand()*n,y=rand()*n,r=14+rand()*70;
+      const g=c.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,i%2?"#8b84762f":"#f1e8d93a");g.addColorStop(1,"#92867600");
+      c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
+    }
+    for(let i=0;i<900;i++){
+      c.fillStyle=i%2?"#f3e8cb42":"#514b3f28";c.beginPath();
+      c.ellipse(rand()*n,rand()*n,.8+rand()*2.7,.6+rand()*2,rand()*pi,0,pi*2);c.fill();
+    }
+    weather(c,n,12);
+  });
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  return {map,normalMap:relief(map,.58),roughness:.87};
 }

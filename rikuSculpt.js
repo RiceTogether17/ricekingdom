@@ -8,6 +8,7 @@ import giriBytes from "./assets/giri-sculpt.glb";
 // atlas. Each file shares one set of atlas textures between three mesh LODs.
 // The complete character is imported as one skinned rig: do not bolt the
 // procedural face, feet, note, eyebrows, hat or katana on a second time.
+import { pearlFinish } from "./visualMaterials.js";
 import { limbWeights } from "./characterRig.js";
 const size=.94,ground=.9512;
 const srcToGame=(x,y,z)=>new T.Vector3(x*size,(y+ground)*size,z*size);
@@ -20,26 +21,6 @@ function floatAttribute(a){
   if(a.itemSize>3)result[i*a.itemSize+3]=a.getW(i);
  }
  return new T.BufferAttribute(result,a.itemSize);
-}
-function riceLight(material){
- // A gentle, view-dependent warm wrap on bright neutral grains only. Avoid
- // global tint or transparent/refraction passes: preserve print and eyebrows.
- material.onBeforeCompile=shader=>{
-  shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
-    float chroma=max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)-min(min(diffuseColor.r,diffuseColor.g),diffuseColor.b);
-    float pearl=smoothstep(.32,.63,diffuseColor.g)*(1.-smoothstep(.10,.30,chroma));
-    float rim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),2.0);
-    float wrap=0.;
-    #if NUM_DIR_LIGHTS > 0
-       float nl=dot(normal,directionalLights[0].direction);
-       wrap=max(0.,max(0.,nl*.55+.45)-max(0.,nl));
-    #endif
-    outgoingLight+=diffuseColor.rgb*pearl*(rim*vec3(.10,.071,.048)+wrap*vec3(.19,.125,.076));
-    #include <opaque_fragment>
-  `);
- };
- material.customProgramCacheKey=()=> "onigiri-pearl-wrap-20261222";
- return material;
 }
 async function loadSculpt(bytes,name,giri){
  try{
@@ -69,16 +50,16 @@ async function loadSculpt(bytes,name,giri){
    if(tier)found[tier]=m;
   });
   if(!found.low||!found.medium||!found.high)throw Error("Missing character LOD");
-  const physical=riceLight(found.high.material);
+  const physical=pearlFinish(found.high.material,giri);
   // The less expensive mobile material retains the atlas and detailed normal
   // map. High retains the source's physical specular settings.
-  const cheap=riceLight(new T.MeshStandardMaterial({
+  const cheap=pearlFinish(new T.MeshStandardMaterial({
    name:name+" mobile pearl",
    color:physical.color,map:physical.map,normalMap:physical.normalMap,
    normalScale:physical.normalScale,roughness:physical.roughness,
    roughnessMap:physical.roughnessMap,metalness:physical.metalness,
    metalnessMap:physical.metalnessMap,side:physical.side
-  }));
+  }),giri);
   const levels=[];
   for(const tier of ["low","medium","high"]){
    const source=found[tier],geo=source.geometry;

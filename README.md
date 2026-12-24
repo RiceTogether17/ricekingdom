@@ -28,14 +28,15 @@ The opening enemy teaches light combos. The guardian blocks ordinary attacks exc
 
 ## Graphics
 
-Auto starts from device capabilities and adjusts resolution and quality with sustained frame times. Low uses direct rendering, baked shading and contact shadows. Medium adds sky reflections, light shafts, bloom and colour grading on supported devices. High increases shadow resolution and adds film grain and depth of field at the bell. Characters uses fixed softbox studio lighting without cinematic post-processing to show the actual geometry. Select a level on the title screen to lock the effects tier. Auto still adjusts render scale within that level. The game stops drawing when hidden.
+Auto starts from device capabilities and adjusts resolution and quality with sustained frame times. Low uses antialiased direct rendering, baked shading, contact shadows and shared character softbox reflections. Medium adds sky reflections, light shafts, bloom and colour grading on supported devices. High increases shadow resolution and adds depth of field at the bell. The title retains Medium or High hero geometry, while the single-actor gallery uses the full High mesh even if the gameplay renderer is on Low. Characters uses fixed softbox studio lighting without cinematic post-processing to show the actual geometry. Select a level on the title screen to lock the effects tier. Auto still adjusts render scale within that level. The game stops drawing when hidden.
 
 ## Project structure
 
 - `game.js` handles WebGL rendering, audio, input and HUD.
 - `quality.js` selects the graphics level and `cinema.js` handles post-processing.
 - `models.js` creates the characters and shared geometry.
-- `village.js` builds the village, bridge, shrine and scenery.
+- `village.js` builds the village, bridge, shrine and scenery. Curved rice shoots, layered earth shading and weathered shrine stone replace flat fields and repetitive geometric spikes; court ornament remains flush with the floor.
+- `visualMaterials.js` provides the shared reflection map and selective pearl/glaze finish.
 - `quest.js` contains the game rules and can run independently of the renderer.
 - `camera.js` frames the follow camera like a third-person action game. While exploring it sits over Riku's shoulder, so he stands off centre and the lane ahead stays open. Near a dino it turns to face the dino and swings out to the side. The shrine guardian has a separate, fixed north-up elevated combat camera: it fits the actual bounds of both fighters, including jumps, at phone and desktop sizes. It widens immediately if needed and tightens gradually. The shrine is a clear stone courtyard with low perimeter lighting, no foreground tall props or hanging ropes; Giri watches from the side while his ward remains available. The bell frame returns after the guardian falls. The guardian health and action cue sit together above the playfield, away from the fighters.
 - `controls.js` handles the touch move pad and the Jump and Slash buttons.
@@ -71,7 +72,7 @@ the concept sheets is not claimed.
   details are preserved rather than drawing the old procedural eyes again.
 - High uses the source physical specular material, Low/Medium use a simpler
   standard material retaining the normal and roughness maps; all tiers
-  use a subtle warm rim-light approximation for rice.
+  use separate atlas-driven rice-pearl, soy-glaze and neutral-matte finishes, with the same compact shared reflection map. Giri is widened by four percent as a complete skinned rig to bring his silhouette closer to the character sheet, with his original facial and costume atlas intact.
 - The gallery uses the same gameplay meshes. A missing or corrupt embedded
   asset falls back to the original procedural actor, not an external URL.
 

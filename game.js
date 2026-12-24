@@ -1,6 +1,7 @@
 import {soundtrack} from "./soundtrack.js";
 import {readProgress,writeProgress,capture,restore,finish} from "./progress.js";
 import {cinema} from "./cinema.js";
+import {setPearlEnvironmentEnabled} from "./visualMaterials.js";
 import {quality,levels,pick,detect,select,adapt,textures} from "./quality.js";
 import { gallery } from "./gallery.js";
 import { dino, poseDino, troopDino } from "./dinosaurs.js";
@@ -19,13 +20,14 @@ const canvas = el("view");
 const progress=async value=>{el('progress').value=value;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}
 async function launch(){
 await progress(14)
-const context = canvas.getContext("webgl2", { antialias: false, alpha: false });
+const context = canvas.getContext("webgl2", { antialias: true, alpha: false });
 if (!context) {
   el("loading").textContent = "Use a browser with WebGL 2.";
   throw Error("WebGL 2 unavailable");
 }
 detect(context);
 const renderer = new T.WebGLRenderer({ canvas, context });
+setPearlEnvironmentEnabled(renderer.extensions.has("EXT_color_buffer_float"));
 const present=cinema(renderer)
 const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(46, 1, 0.1, 145);
@@ -296,12 +298,14 @@ function resize() {
   portrait = cam.aspect < 1;
   cam.fov = portrait ? 56 : 46;
   cam.updateProjectionMatrix();
+  const showcase=mode==="cast"||mode==="title";
+  // A close-up menu is not a timed fight: retain sharp character and text edges.
   renderer.setPixelRatio(
-    quality.scale *
+    (showcase?Math.max(.9,quality.scale):quality.scale) *
       Math.min(
         1.6,
         devicePixelRatio,
-        Math.sqrt(pick(quality.software?220000:520000,950000,1600000) / (innerWidth * innerHeight)),
+        Math.sqrt((mode==="cast"?950000:mode==="title"?pick(420000,950000,1600000):pick(quality.software?220000:520000,950000,1600000)) / (innerWidth * innerHeight)),
       ),
   );
   renderer.setSize(innerWidth, innerHeight, false);
@@ -321,7 +325,7 @@ function resetInput() {
   releaseStick?.();
   clearFade?.();
 }
-const cast = gallery([riku, giri, ...foes.slice(0,2)], scene, present);
+const cast = gallery([riku, giri, ...foes.slice(0,2)], scene, present, renderer.extensions.has("EXT_color_buffer_float"));
 el("meet").onclick = () => {
   screen("cast");
   cast.open();
@@ -334,6 +338,7 @@ el("backCast").onclick = () => {
 function screen(to) {
   resetInput();
   mode = to;
+  resize();
   if(to==="pause")save();
   score?.tick(mode,"village",muted);
   if(to==="title")refreshTitle();
@@ -513,7 +518,7 @@ function draw(dt) {
   const arena=!title&&inGuardianArena(q);
   riku.root.position.set(q.x, q.y, title?8:q.z);
   if (title)
-    giri.root.position.set(portrait ? 1.51 : -1.48, 0, portrait ? 6.44 : 6.98);
+    giri.root.position.set(portrait ? 1.51 : -1.83, 0, portrait ? 6.82 : 7.32);
   else giri.root.position.set(q.giri.x, 0, q.giri.z);
   giriShadow.position.set(giri.root.position.x, arena?.124:.062, giri.root.position.z);
   giri.root.rotation.y = title ? (portrait ? -0.4 : 0.18) : q.giri.angle;
@@ -527,6 +532,7 @@ function draw(dt) {
         Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 22));
   poseHero(riku, q, time, dt);
   poseHero(giri, title?null:q.giri, time, dt);
+  if(title){if(riku.integrated)riku.detail(Math.max(1,quality.tier));if(giri.integrated)giri.detail(Math.max(1,quality.tier));}
   if(q.wardFlash&&!title)giri.hands[0].rotation.z=-.85;
   const swing=q.won?0:q.swing
   const action=q.strike?attacks[q.strike.kind]:null;
@@ -681,7 +687,7 @@ function frame(now) {
   let dt = Math.min(0.088, (now - previous) / 1000);
   previous = now;
   if (mode === "play" || mode === "title" || mode === "cast" || mode==="ending") {
-    if(adapt(dt*1000))resize();
+    if((mode==="play"||mode==="ending")&&adapt(dt*1000))resize();
     if(mode==="play"){
       // Buffer input during hit-stop. Do not alter quest timers or attack windows.
       const freeze=Math.min(dt,hold)

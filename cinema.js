@@ -16,9 +16,9 @@ function moonlight(n){
  for(let z=0;z<n;z++) for(let y=0;y<n;y++) for(let x=0;x<n;x++){
    const r=x/(n-1),g=y/(n-1),b=z/(n-1)
    const l=.21*r+.72*g+.07*b, shadows=(1-l)**3, warm=Math.max(0,r-b)
-   data[i++]=channel(r*(1-.13*shadows)+warm*.08)
+   data[i++]=channel(r*(1-.05*shadows)+warm*.05)
    data[i++]=channel(g+.016*shadows+warm*.022)
-   data[i++]=channel(b+.055*shadows-warm*.055)
+   data[i++]=channel(b+.022*shadows-warm*.035)
    data[i++]=255
  }
  const lut=new T.Data3DTexture(data,n,n,n)
@@ -60,7 +60,7 @@ export function cinema(renderer){
          vec3 col=texture2D(tDiffuse,vUv).rgb;
          float noise=fract(52.982*fract(dot(gl_FragCoord.xy+floor(clock*24.),vec2(.06711,.00584))))-.5;
          vec2 p=vUv-.5;
-         gl_FragColor=vec4(col*(1.-.15*smoothstep(.09,.52,dot(p,p)))+noise*amount,1.);
+         gl_FragColor=vec4(col*(1.-.075*smoothstep(.09,.52,dot(p,p)))+noise*amount,1.);
        }`
      })
      for(const pass of [base,bloom,blur,new OutputPass(),grade,finish])pipe.addPass(pass)
@@ -70,10 +70,10 @@ export function cinema(renderer){
    base.camera=blur.camera=camera
    blur.enabled=focus>0&&quality.tier===2
    blur.uniforms.focus.value=focus
-   bloom.strength=pick(0,.23,.39)
+   bloom.strength=pick(0,.16,.28)
    grade.intensity=pick(0,.52,.78)
    finish.uniforms.clock.value=t
-   finish.uniforms.amount.value=pick(0,0,.016)
+   finish.uniforms.amount.value=0
    pipe.render()
  }
 }
