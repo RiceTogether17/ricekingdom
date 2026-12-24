@@ -45,6 +45,7 @@ Auto starts from device capabilities and adjusts resolution and quality with sus
 - `bell.js` builds the temple bell, its frame and striker, and times the ending: the bell drops into its frame when the guardian falls, and the striker rings it once Riku reaches it.
 - `festival.js` hangs the lantern ropes and hides each rope once the camera is nearly under it.
 - `roofs.js` builds the swept temple roofs: a hipped roof that falls in a curve from the ridge, lifts at the four corners and carries rows of tile ribs, plus a plain version for far houses and distant pagodas, and the gate beams that sweep up at both ends. Houses, the shrine hall, the bell frame, the distant pagodas and both red gates use it. Low graphics uses fewer tile ribs so the scene keeps about the same triangle count as before.
+- `stones.js` shapes the rounded river stones along the banks: smooth icospheres with a few soft bumps and a flat base, in grey and mossy green. Low graphics uses fewer faces.
 - `layout.js` holds the trailhead positions (fence, lanterns, paving) that both the village and the camera test use. The fence sits behind the starting camera, so the first view down the lantern path is clear; a camera test checks this.
 
 `npm test` runs the quest, camera, touch control, bell, name card, sound and model tests in Node without a browser. The sound tests use a stand-in for the browser's audio engine that rejects the mistakes a real one throws on.
