@@ -15,6 +15,7 @@ import { create, goal, grainCount, step, coins, open, clamp, attacks, attackProf
 import { followCamera, target, occlusion, fadeFor, LITTLE, inGuardianArena } from "./camera.js";
 import { touchStick, pressButton, holdButton, CHARGE_MS } from "./controls.js";
 import { templeBell, ENDING } from "./bell.js";
+import { nextCard, CARDS } from "./cards.js";
 const el = (id) => document.getElementById(id);
 const canvas = el("view");
 const progress=async value=>{el('progress').value=value;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}
@@ -241,7 +242,10 @@ function emit(type, pos) {
     block: [138, 190], dodge: [290, 460], counter: [523, 784],
     storm: [196, 294, 440, 587, 880], checkpoint: [440, 587, 784], support:[392,587,659], relic:[659,784,988,1318],
   };
-  if (ac && !muted)
+  // Swings, hits and footwork use shaped noise and drums; rewards keep their chimes.
+  const shaped=["swing","hit","block","hurt","stomp","dodge","jump"].includes(type)
+  if (ac && !muted && shaped && score?.sfx) score.sfx[type](type==="swing"?pos?.strike?.kind:undefined)
+  if (ac && !muted && !(shaped && score?.sfx))
     (notes[type]||[]).forEach((hz, i) => {
       const o = ac.createOscillator(),
         v = ac.createGain(),
@@ -360,6 +364,20 @@ function screen(to) {
         : "Tap Slash for a combo. Hold for a heavy cut. Clear the lantern ambush, village squad and captain. Jump over stomps, dodge sweeps, counter when the guard opens. Giri wards one blow; explore the Jade Garden for an extra ward.";
   }
 }
+// The boss name card: a title and one line, held for a moment, with a gong.
+const shownCards=new Set()
+function hideCard(){el("foeCard").hidden=true;el("foeCard").classList.remove("show")}
+function showCard(key){
+  const card=el("foeCard"),{title,line}=CARDS[key]
+  el("foeTitle").textContent=title
+  el("foeLine").textContent=line
+  card.hidden=false
+  card.classList.remove("show")
+  void card.offsetWidth
+  card.classList.add("show")
+  if(ac&&!muted)score?.sfx?.gong()
+}
+el("foeCard").addEventListener("animationend",hideCard)
 function begin(fresh=false) {
   if (!ac && (window.AudioContext||window.webkitAudioContext)){try{ac=new (window.AudioContext||window.webkitAudioContext)();score=soundtrack(ac);}catch{ac=null;}}
   ac?.resume()?.catch(()=>{});
@@ -367,6 +385,9 @@ function begin(fresh=false) {
     if(mode==="lost")q=retry(q);
     else if(mode==="title"&&!fresh&&progressState.checkpoint)q=restore(create({chapter:true}),progressState.checkpoint);
     else {q=create({chapter:true});progressState.checkpoint=null;writeProgress(storage,progressState);}
+    // A retry keeps the cards already seen, like a boss title shown on the first meeting only.
+    if(mode!=="lost")shownCards.clear();
+    hideCard();
     q.tip=q.z>15?"Lantern path • Jump over stomps. Giri stays close.":"Continue the Lost Bell quest";q.tipTime=3.2;
     follow=null;hold=ending=reveal=impact=0;seen=false;dustCloud.forEach(p=>p.visible=false);
 
@@ -455,6 +476,8 @@ function update(dt) {
     else screen("lost");
     return;
   }
+  const card=nextCard(q,shownCards)
+  if(card)showCard(card)
   if(!seen && q.z < -15.9 && open(q)){
     seen=true
     reveal=1
@@ -505,7 +528,9 @@ function chase(dt){
   // If Riku still covers a dino at close range, fade him a little, as action games do.
   cam.updateMatrixWorld()
   const lock=mode==="play"?target(q):null
-  const covered=lock&&!lock.crowd?occlusion(cam,q,lock.foe,lock.size||LITTLE)*lock.weight:0
+  // Only the little dino is small enough to hide behind Riku; in crowds and against
+  // the captain a see-through Riku reads as a ghost, so he stays solid there.
+  const covered=lock&&!lock.crowd&&!lock.captain?occlusion(cam,q,lock.foe,lock.size||LITTLE)*lock.weight:0
   fade=T.MathUtils.damp(fade,fadeFor(covered),10,dt)
   for(const m of rikuSkin){m.opacity=1-fade;m.transparent=fade>.02}
 }

@@ -588,6 +588,52 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
         #hud.guardian-view #tip{top:calc(env(safe-area-inset-top) + 101px);max-width:84%;font-size:12px}
         #hud.guardian-view #chapterTrail{top:calc(env(safe-area-inset-top) + 139px)}
       }
+      /* Boss name card, centred above the fight, held for a moment and faded out. */
+      #foeCard {
+        position: absolute;
+        left: 50%;
+        top: max(34%, 120px);
+        transform: translateX(-50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.2em;
+        pointer-events: none;
+        text-align: center;
+        white-space: nowrap;
+        padding: 0.9em 4.5em;
+        background: radial-gradient(closest-side, #07080ed9, #07080e99 55%, transparent);
+      }
+      #foeCard strong {
+        font: 700 clamp(28px, 6.4vmin, 64px) Georgia, serif;
+        letter-spacing: 0.08em;
+        color: #ffe2a1;
+        text-shadow: 0 2px 0 #3a1408, 0 0 18px #ff8a3c88;
+      }
+      #foeCard small {
+        font: 600 clamp(11px, 2.1vmin, 18px) Georgia, serif;
+        letter-spacing: clamp(0.12em, 0.6vw, 0.34em);
+        text-transform: uppercase;
+        color: #f3d6a0;
+        padding: 0 3.2em;
+        background: linear-gradient(90deg, transparent, #c9893a 18% 22%, transparent 22% 78%, #c9893a 78% 82%, transparent) center / 100% 1px no-repeat;
+      }
+      #foeCard.show {
+        animation: foe-card 2.8s ease-out both;
+      }
+      @keyframes foe-card {
+        0% { opacity: 0; filter: blur(4px); }
+        14% { opacity: 1; filter: blur(0); }
+        78% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        @keyframes foe-card {
+          0% { opacity: 0; }
+          10%, 80% { opacity: 1; }
+          100% { opacity: 0; }
+        }
+      }
 </style>
   </head>
   <body>
@@ -634,7 +680,8 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
         ><button id="pause" aria-label="Pause">Ⅱ</button>
       </div>
       <div id="enemy" hidden><div id="enemyName"></div><div id="health"></div></div><div id="combatState" hidden></div>
-      <div id="tip" hidden></div><div id="chapterTrail"></div>
+      <div id="tip" hidden></div>
+      <div id="foeCard" hidden aria-live="polite"><small id="foeLine"></small><strong id="foeTitle"></strong></div><div id="chapterTrail"></div>
       <button id="talk" hidden>Talk to Giri</button>
       <div id="zone" aria-hidden="true"></div>
       <div id="pad" aria-label="Move"><div id="stick"></div></div>
