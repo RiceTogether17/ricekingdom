@@ -1,6 +1,7 @@
 import * as T from "three";
 import { group, mesh, box, tube, pi, paint } from "./models.js";
 import { glowMap } from "./atmosphere.js";
+import { sweptRoof } from "./roofs.js";
 
 const { smoothstep, clamp } = T.MathUtils;
 
@@ -52,16 +53,12 @@ export function templeBell(scene) {
   box(frame, wood, 0, 3.3, 0, 2.6, 0.12, 0.18);
   // A short rail carries the striker on Riku's side of the bell.
   box(frame, wood, 0, 3.55, 0.75, 0.16, 0.14, 1.5);
-  for (const s of [-1, 1]) {
-    const slope = box(frame, roof, 0, 4.0, s * 0.62, 3.9, 0.12, 1.45);
-    slope.rotation.x = s * 0.5;
-    box(frame, red, 0, 3.72, s * 1.2, 3.7, 0.08, 0.08);
-  }
-  box(frame, roof, 0, 4.34, 0, 4.0, 0.16, 0.2);
-  for (const s of [-1, 1]) {
-    const tip = box(frame, roof, s * 1.98, 4.42, 0, 0.36, 0.12, 0.22);
-    tip.rotation.z = s * 0.45;
-  }
+  // A small swept roof, matching the shrine hall behind it.
+  const cover = sweptRoof({ width: 4.3, depth: 2.7, rise: 0.72, lift: 0.32, hip: 0.6, tile: 0.24, thick: 0.08, rows: 6 });
+  mesh(frame, cover, roof, 0, 3.66, 0);
+  const { half } = cover.userData.ridge;
+  box(frame, roof, 0, 4.42, 0, half * 2 + 0.3, 0.16, 0.2);
+  for (const s of [-1, 1]) box(frame, red, 0, 3.6, s * 1.2, 3.7, 0.08, 0.08);
 
   // The bell itself: a cast bronze shell with bands, studs and a hanging loop.
   const bell = group(root, 0, BELL.crown, 0);

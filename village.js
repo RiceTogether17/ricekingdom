@@ -1,6 +1,7 @@
 import {festival, wetLane, lilies} from "./festival.js";
 import {pick} from "./quality.js";
 import { TRAILHEAD } from "./layout.js";
+import { sweptRoof, farRoof, bentBeam } from "./roofs.js";
 import * as T from "three";
 import {
   group,
@@ -153,7 +154,17 @@ function lantern(g, x, z) {
       0.68,
     );
 }
+// Eave line sits on the red band at the top of each floor.
+const EAVE = 2.86;
+// Built on first use, once the graphics level is known.
+let nearRoof, templeRoof, skyline;
+// Small gold knobs on the roof tips need few faces.
+const knob = new T.SphereGeometry(1, 8, 6);
 function house(g, x, z, floors) {
+  nearRoof ??= sweptRoof({ rows: pick(4, 6, 8), tile: pick(0.5, 0.36, 0.3) });
+  // The shrine hall gets deeper eaves and a stronger upturn than the houses.
+  templeRoof ??= sweptRoof({ width: 7.7, depth: 5.7, rise: 1.35, lift: 0.78, rows: pick(4, 6, 8), tile: pick(0.5, 0.36, 0.3) });
+  const top = floors > 2 ? templeRoof : nearRoof;
   for (let i = 0; i < floors; i++) {
     const h = group(g, x, i * 2.69, z);
     h.scale.setScalar(1 - i * 0.079);
@@ -179,30 +190,16 @@ function house(g, x, z, floors) {
       for (let j = 0; j < 6; j++)
         box(h, wood, dir * 2.39, 0.66 + j * 0.3, 0, 0.11, 0.064, 3.21);
     }
-    // Flared tiled eaves. Each ridge follows a curved section of the roof.
-    for (let j = -10; j <= 10; j++) {
-      const lift = 0.52 * (j / 10) ** 6;
-      for (const dir of [-1, 1]) {
-        const panel = group(h, j * 0.312, 3.46 + lift, dir * 1.19);
-        panel.rotation.x = dir * (0.47 - lift * 0.26);
-        box(panel, roof, 0, 0, 0, 0.325, 0.134, 2.74);
-        tube(panel, 0x304550, 0, 0.064, 0, 0.061, 2.79, 0.076, 6).rotation.x =
-          pi / 2;
-        if (j % 3 === 0)
-          tube(
-            panel,
-            gold,
-            0,
-            0,
-            dir * 1.383,
-            0.085,
-            0.103,
-            0.085,
-            8,
-          ).rotation.x = pi / 2;
-      }
+    // Swept tiled roof: a hipped roof that falls in a curve from the ridge
+    // and lifts at the corners, with gold tips at each corner.
+    mesh(h, top, roof, 0, EAVE, 0);
+    const { half, height, w, d, lift } = top.userData.ridge;
+    box(h, roof, 0, EAVE + height + 0.06, 0, half * 2 + 0.34, 0.2, 0.26);
+    for (const s of [-1, 1]) {
+      mesh(h, knob, gold, s * (half + 0.2), EAVE + height + 0.2, 0).scale.set(0.09, 0.16, 0.09);
+      for (const t of [-1, 1])
+        mesh(h, knob, gold, s * (w - 0.06), EAVE + lift + 0.01, t * (d - 0.05)).scale.setScalar(0.075);
     }
-    box(h, roof, 0, 4.08, 0, 6.43, 0.218, 0.32);
   }
   tube(g, gold, x, 2.69 * floors + 1.82, z, 0.02, 1.74, 0.153);
 }
@@ -210,11 +207,11 @@ function gate(g, z) {
   for (const s of [-1, 1]) {
     tube(g, red, s * 2.89, 2.731, z, 0.182, 5.46, 0.25);
     tube(g, dark, s * 2.89, 0.41, z, 0.262, 0.82, 0.303);
-    box(g, roof, s * 3.91, 5.71, z, 1.31, 0.249, 0.839).rotation.z = s * 0.23;
   }
   box(g, red, 0, 4.24, z, 7.62, 0.27, 0.29);
-  box(g, red, 0, 5.264, z, 8.03, 0.399, 0.47);
-  box(g, roof, 0, 5.573, z, 7.32, 0.276, 0.84);
+  // The top rails sweep up at both ends instead of tilted end blocks.
+  mesh(g, bentBeam(8.4, 0.4, 0.47, 0.36), red, 0, 5.264, z);
+  mesh(g, bentBeam(9.1, 0.276, 0.84, 0.44), roof, 0, 5.573, z);
   box(g, gold, 0, 4.87, z, 0.997, 1.37, 0.43);
   box(g, dark, 0, 4.87, z, 0.827, 1.19, 0.491);
   for (let i = -1; i <= 1; i++)
@@ -386,7 +383,7 @@ export function village(scene) {
     for(let i=0;i<6;i++){
       const radius=5.6-i*.56
       box(g,0x24354a,x,3+i*2.5,z,radius,2.7,radius)
-      mesh(g,new T.ConeGeometry(radius,2.4,4),0x14243a,x,4.75+i*2.5,z).rotation.y=pi/4
+      mesh(g,farRoof({width:radius*1.45,depth:radius*1.45,rise:1.05,lift:.55,hip:1,tile:radius*.36}),0x14243a,x,4.35+i*2.5,z)
     }
     tube(g,0x14243a,x,19,z,.03,5,.26)
   }
@@ -631,8 +628,7 @@ function streets(scene){
     for(let i=0;i<floors;i++){
       box(far,wood,0,1.5+i*2.69,0,4.65,3,3.52)
       box(far,paper,0,1.6+i*2.69,1.77,3.8,.72,.04)
-      for(const side of [-1,1])
-        box(far,roof,0,3.46+i*2.69,side*1.2,6.5,.23,2.74).rotation.x=side*.47
+      mesh(far,skyline??=farRoof(),roof,0,EAVE+i*2.69,0)
     }
     for(const model of [near,far]){
       batch(model)
