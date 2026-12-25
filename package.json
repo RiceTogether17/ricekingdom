@@ -1,6 +1,7 @@
 {
   "dependencies": {
-    "three": "0.170.0"
+    "three": "0.170.0",
+    "three.quarks": "0.16.0"
   },
   "devDependencies": {
     "esbuild": "0.25.12"

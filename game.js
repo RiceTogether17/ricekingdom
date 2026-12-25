@@ -16,6 +16,7 @@ import { followCamera, target, occlusion, fadeFor, LITTLE, inGuardianArena } fro
 import { touchStick, pressButton, holdButton, CHARGE_MS } from "./controls.js";
 import { templeBell, ENDING } from "./bell.js";
 import { nextCard, CARDS } from "./cards.js";
+import { vfx } from "./vfx.js";
 const el = (id) => document.getElementById(id);
 const canvas = el("view");
 const progress=async value=>{el('progress').value=value;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}
@@ -105,6 +106,7 @@ const rings = foes.map((f, i) => {
   return { g, inner, floor, rim, radius:r, shadow: shadow(0, 0, i===1 ? 1.48 : i===6 ? .92 : .72) };
 });
 // Golden Rice Storm is a world-space, low-overdraw pulse around Riku.
+const effects=vfx(scene,riku.root,matchMedia("(prefers-reduced-motion: reduce)").matches);
 const stormFx=group(scene);
 const stormOuter=ring(stormFx,circle(0xffc747,.82),1,.06);
 const stormInner=ring(stormFx,circle(0xffe9ad,.45),1,.13);
@@ -623,6 +625,7 @@ function draw(dt) {
   lanternGate.visible=!title&&!lanternClear(q);
   gardenGate.visible=!title&&!q.bridgeCheckpoint;
   seal.visible=!title&&q.bridgeCheckpoint&&!q.relic;
+  effects.update(dt,{blade:riku.blade,strike:q.strike,title,arena,wardOn:!title&&q.ward>0,wardAt:q,sealAt:seal.visible?seal.position:null,stormAt:q});
   jade.rotation.y=reduced?0:time*.9;
   jade.position.y=.75+(reduced?0:.09*Math.sin(time*2));
   sealHalo.material.color.setHex(gardenClear(q)?0x7fedb4:0x947b5d);
