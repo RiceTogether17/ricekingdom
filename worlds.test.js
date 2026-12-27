@@ -54,3 +54,19 @@ test("three independent records, eight unique grains per route", () => {
     ),
   );
 });
+
+test("both lily paths carry Riku and Giri to the far bank and back", () => {
+  for (const side of [-1, 1]) {
+    const q = clear("bloom");
+    Object.assign(q, { relic: true, x: side * 0.3, z: -4.2 });
+    for (const z of [-1, 1]) {
+      for (let i = 0; i < 155; i++) {
+        step(q, { z }, 1 / 90, () => {});
+        if (q.z < -6 && q.z > -10) assert.ok(q.x * side >= 0.82);
+        if (q.giri.z < -6 && q.giri.z > -10)
+          assert.ok(Math.abs(q.giri.x) >= 0.82);
+      }
+      assert.ok(z < 0 ? q.z < -11.52 : q.z > -4.48);
+    }
+  }
+});

@@ -1,3 +1,4 @@
+import {lotusLake} from "./lotus.js";
 import {bloom, frost} from "./worlds.js";
 import {festival, wetLane, lilies} from "./festival.js";
 import {pick} from "./quality.js";
@@ -131,6 +132,7 @@ function maple(g, x, z, s) {
       plane.rotation.set(rand() * 2 - 0.9, rand() * pi, rand() - 0.5);
     }
   }
+  return t;
 }
 function lantern(g, x, z) {
   tube(g, wood, x, 0.782, z, 0.064, 1.6);
@@ -238,6 +240,7 @@ function gate(g, z) {
     ).rotation.z = -i * 0.57;
 }
 export function village(scene) {
+  if(bloom)return lotusLake(scene,maple);
   const g = group(scene);
   const pavingMat = paving();
   const pebbles = [1, 2, 3, 4].map((n) => stone(n, pick(1, 2, 2)));

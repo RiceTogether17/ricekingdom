@@ -108,7 +108,7 @@ The complete self-contained build remains below the 15 MB budget.
 Use the world menu at the top of the title screen. The next world is also offered after ringing the bell. Each loads the same offline file and has its own best run and checkpoints. The original village keeps the existing save key. Switching worlds reloads the scene.
 
 - **Lantern Village** keeps the original quest. Its garden is optional.
-- **Blossom Vale** has a new grain trail through the garden. After the village squad, head back to the side path on the right. Beat both sentries and take the Jade Seal to cross the bridge.
+- **Blossom Vale** starts at Lotus Lake. Beat the horn herd, then go back and turn right for the Jade Seal. Take either line of lily pads to Thorn Chief and face the Lotus King at the moon gate.
 - **Frost Peak** has three blue stars. Jump on the path by the lanterns, in the village and on the bridge. Each star turns gold when lit. Find five grains and defeat the captain to enter the shrine.
 
-All three routes use the same village and bridge layout, combat rules, character models and shrine court. Atmosphere, foliage, weather and landmarks vary by world.
+Frost Peak and Lantern Village share the village layout. Blossom Vale uses limestone islands, waterfalls and a forked crossing. Each world keeps the same combat timings, health and grain counts.

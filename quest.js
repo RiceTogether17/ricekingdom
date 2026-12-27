@@ -61,6 +61,13 @@ export function grainCount(q) {
   return open(q) ? `◆ ${n}/8 bonus` : `◆ ${Math.min(5, n)}/5`;
 }
 export function goal(q) {
+  if(q.realm==="bloom"){
+    if(q.chapter&&!lanternClear(q))return "Beat the lake herd";
+    if(q.foes[0].hp)return "Find Rose Horn";
+    if(!waveClear(q))return "Beat the horn herd";
+    if(q.relic&&!captainClear(q))return "Cross the pads to Thorn Chief";
+    if(q.relic&&open(q)&&q.foes[1].hp)return "Beat the Lotus King";
+  }
   if(q.chapter&&!lanternClear(q))return "Lantern path · clear the ambush";
   if(q.chapter&&q.bridgeCheckpoint&&!q.relic&&q.x>4.7)return gardenClear(q)?"Claim the Jade Seal":"Defeat the garden sentries";
   if(q.bridgeCheckpoint&&trial(q))return trial(q);
@@ -102,6 +109,11 @@ export function retry(q) {
   next.tipTime=2.3;
   return next;
 }
+function padLane(x,dx,z){
+  const gap=Math.min(.83,(-4.48-z)*.68,(z+11.52)*.68);
+  const bank=Math.sign(x)||Math.sign(dx)||1;
+  return bank*clamp(bank*(x+dx),gap,2.15);
+}
 function move(q, dx, dz) {
   const limitZ=q.squads && (q.foes[0].hp || !waveClear(q) || (q.realm==="bloom"&&!q.relic)) ? -4.35 : open(q) ? -27 : -15.9;
   const lower=q.chapter&&!lanternClear(q)?10.55:limitZ;
@@ -112,6 +124,12 @@ function move(q, dx, dz) {
     if(q.z>=4.8&&q.z<=9.5&&q.bridgeCheckpoint){
       q.x=clamp(q.x+dx,-4.68,12.2);return;
     }
+  }
+  // Slide onto the nearest chain of lily pads. Straight runs take the
+  // right fork by default. Keep the chosen bank until the paths rejoin.
+  if(q.realm==="bloom"&&q.z< -4.48&&q.z> -11.52){
+    q.x=padLane(q.x,dx,q.z);
+    return;
   }
   const limit = q.z < -4.48 && q.z > -11.52 ? 1.74 : 4.68;
   if (limit < 2 && Math.abs(q.x) > 1.74) q.z = q.z > -8 ? -4.48 : -11.52;
@@ -172,7 +190,7 @@ export function step(q, input, dt, emit) {
     const dx=tx-g.x,dz=tz-g.z,d=Math.hypot(dx,dz);
     if(d>6){g.x=tx;g.z=tz;}
     else if(d>.25){const v=Math.min(d,dt*5.8);g.x+=dx/d*v;g.z+=dz/d*v;g.walk+=v*2.4;g.angle=Math.atan2(dx,dz);}
-    if(g.z < -4.48&&g.z > -11.52)g.x=clamp(g.x,-1.4,1.4);
+    if(g.z < -4.48&&g.z > -11.52)g.x=q.realm==="bloom"?padLane(q.x,0,g.z):clamp(g.x,-1.4,1.4);
     if(g.x>4.68)g.z=clamp(g.z,4.8,9.5);
     if(arena&&d<=.3)g.angle=Math.atan2(q.x-g.x,q.z-g.z);
   }
@@ -208,18 +226,18 @@ export function step(q, input, dt, emit) {
   coins.forEach(([cx,cz], i) => {
     if (!q.collected.has(i) && Math.hypot(q.x-cx,q.z-cz) < 1.16) {
       q.collected.add(i); emit("coin", {x:cx,z:cz});
-      if(q.collected.size===5) tell(q.foes[0].hp ? "Defeat the little dino to open the gate!" : "Five grains! Go to the gate.");
+      if(q.collected.size===5) tell(q.foes[0].hp ? (q.realm==="bloom"?"Beat Rose Horn!":"Defeat the little dino to open the gate!") : "Five grains! Go to the gate.");
     }
   });
   if(q.chapter&&!q.lanternCheckpoint&&lanternClear(q)){
-    q.lanternCheckpoint=true;q.hp=5;tell("Lantern path secured • Giri joins you");emit("checkpoint",q);
+    q.lanternCheckpoint=true;q.hp=5;tell((q.realm==="bloom"?"Lake clear! Follow the gold grains.":"Lantern path secured • Giri joins you"));emit("checkpoint",q);
   }
   if(q.chapter&&q.bridgeCheckpoint&&!q.relic&&gardenClear(q)&&distance(q,{x:11.5,z:7.2})<1.3){
     q.relic=true;q.support=Math.min(2,q.support+1);q.hp=Math.min(5,q.hp+1);tell("Jade Seal found! +1 bamboo ward");emit("relic",q);
   }
-  if(q.chapter&&q.z<=13.2&&!lanternClear(q))tell("Clear the lantern ambush to enter the village!");
-  if(q.squads&&q.z<=-4.30&&(q.foes[0].hp||!waveClear(q)))tell("Clear the squad to cross the bridge!");
-  if (q.z <= -15.8 && !open(q)) tell(trial(q)||(!captainClear(q) ? "Defeat the bridge captain!" : "Find five grains to open the gate."));
+  if(q.chapter&&q.z<=13.2&&!lanternClear(q))tell((q.realm==="bloom"?"Beat the lake herd first!":"Clear the lantern ambush to enter the village!"));
+  if(q.squads&&q.z<=-4.30&&(q.foes[0].hp||!waveClear(q)))tell((q.realm==="bloom"?"Beat the herd first!":"Clear the squad to cross the bridge!"));
+  if (q.z <= -15.8 && !open(q)) tell(trial(q)||(!captainClear(q) ? (q.realm==="bloom"?"Beat Thorn Chief!":"Defeat the bridge captain!") : "Find five grains to open the gate."));
   if(q.squads&&!q.bridgeCheckpoint&&!q.foes[0].hp&&waveClear(q)){
     q.bridgeCheckpoint=true; q.hp=5;
     tell(q.realm==="bloom"?"Go back and turn right for the seal":q.chapter?"Bridge secured • Optional garden east, or cross bridge":"Bridge secured • Hearts restored");emit("checkpoint",q);
@@ -267,7 +285,7 @@ export function step(q, input, dt, emit) {
         if (!e.hp) {
           e.fallen=.55;
           if(q.squads&&e.role==="little")q.waveDelay=.55;
-          tell(e.area==="lantern"?"Clear the lantern sentries!":e.area==="garden"?"Search for the Jade Seal!":e.boss ? "The bell is free!" : e.role==="captain" ? "Captain defeated! Enter the shrine." : e.role==="little" && q.squads ? "The village squad approaches!" : waveClear(q) ? "Cross the red bridge!" : "Keep the squad in front of you!");
+          tell(e.area==="lantern"?(q.realm==="bloom"?"Beat the lake herd!":"Clear the lantern sentries!"):e.area==="garden"?"Search for the Jade Seal!":e.boss ? "The bell is free!" : e.role==="captain" ? "Captain defeated! Enter the shrine." : e.role==="little" && q.squads ? (q.realm==="bloom"?"Here comes the horn herd!":"The village squad approaches!") : waveClear(q) ? (q.realm==="bloom"?"Cross the lily pads!":"Cross the red bridge!") : "Keep the squad in front of you!");
         }
       }
     }

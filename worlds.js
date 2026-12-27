@@ -7,7 +7,7 @@ export const realms = [
   {
     id: "bloom",
     name: "Blossom Vale",
-    mission: "Win the Jade Seal before you cross the bridge.",
+    mission: "Win the Jade Seal. Cross the lily pads.",
   },
   {
     id: "frost",
