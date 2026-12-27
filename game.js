@@ -1,3 +1,4 @@
+import {lotusDino,herdNames} from "./lotus.js";
 import {world,realms,worldStorage,stars,frost,bloom} from "./worlds.js";
 import {scenery} from "./scenery.js";
 import {soundtrack} from "./soundtrack.js";
@@ -43,7 +44,7 @@ await progress(62);
 const [bakedRiku,bakedGiri] = await Promise.all([loadRikuSculpt(),loadGiriSculpt()]);
 const riku = hero(scene, false, bakedRiku),
   giri = hero(scene, true, bakedGiri),
-  foes = [dino(scene, false), dino(scene, true), ...[...troopRoles,...chapterRoles].map(role=>troopDino(scene,role))];
+  foes = bloom ? ["little","guardian",...troopRoles,...chapterRoles].map(role=>lotusDino(scene,role)) : [dino(scene, false), dino(scene, true), ...[...troopRoles,...chapterRoles].map(role=>troopDino(scene,role))];
 giri.root.position.set(2, 0, 6.4);
 giri.root.rotation.y = -0.62;
 giri.root.scale.setScalar(0.86);
@@ -527,6 +528,7 @@ function update(dt) {
       el("chapterTrail").textContent="★ "+[1,2,4].filter(bit=>bit&q.stars).length+"/3 · "+(Math.hypot(q.x-x,q.z-z)<1.14?"Jump!":Math.abs(z-q.z)>1?(z>q.z?"Back ↓":"Ahead ↑"):(x>q.x?"Right →":"Left ←"));
     }else el("chapterTrail").textContent="★ 3/3";
   }
+  if(bloom&&!q.relic)el("chapterTrail").textContent="Lotus Lake";
   if(bloom&&!q.relic&&q.bridgeCheckpoint)el("chapterTrail").textContent=q.z<4.8?"Garden ↓":q.x>5?"Jade Garden":"Garden →";
   el("life").textContent = "♥".repeat(q.hp);
   el("count").textContent = grainCount(q);
@@ -536,7 +538,7 @@ function update(dt) {
   el("enemy").hidden = !active;
   if(active){
     el("health").style.width=(100*active.hp)/active.max+"%";
-    const names={guardian:"Shrine guardian",captain:"Bridge captain",shield:"Shield dino",runner:"Rushing dino",scout:"Scout",little:"Little dino"};
+    const names=bloom?herdNames:{guardian:"Shrine guardian",captain:"Bridge captain",shield:"Shield dino",runner:"Rushing dino",scout:"Scout",little:"Little dino"};
     el("enemyName").textContent=names[active.role]+(guarded(active) ? " · "+(exposed(active)?"OPEN":"GUARDED"):"");
   }
   const charging = touchCharge ?? chargeStart;
