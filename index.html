@@ -638,13 +638,16 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
           100% { opacity: 0; }
         }
       }
+#world{position:absolute;z-index:3;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:38vw;font:600 clamp(10px,2.4vw,14px) system-ui;padding:9px 4px;border:1px solid #caa672;background:#101622ee;color:#ffe4af;border-radius:6px}
+#travel{background:#ffdb91;color:#321d11;padding:.6em;margin:4px;border-radius:8px}
+@media(max-width:430px){#settings{font-size:10px;left:5px}#meet{font-size:11px;right:5px}}
 </style>
   </head>
   <body>
     <section id="loading"><label for="progress">Loading…</label><progress id="progress" max="100" value="5"></progress></section>
 <canvas id="view"></canvas>
     <section id="cover" hidden><select id="settings" aria-label="Graphics"><option value="auto">Auto</option><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select>
-      <button id="meet">Characters</button>
+      <select id="world" aria-label="Choose world"></select><button id="meet">Characters</button>
       <main>
         <svg aria-hidden="true" class="crest" viewBox="0 0 180 88" fill="#ffdb8e">
           <circle cx="90" cy="43" r="39" fill="#9f260e" stroke="#ffc578" stroke-width="1.4"/>
@@ -698,7 +701,7 @@ progress{accent-color:#eab65b;width:min(58vw,300px)}
         <small>RICE KINGDOM</small>
         <h2 id="title"></h2>
         <p id="copy"></p>
-        <button class="primary" id="next"></button
+        <button id="travel" hidden></button><button class="primary" id="next"></button
         ><button id="home">Home</button>
       </article>
     </section>
