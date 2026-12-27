@@ -1,7 +1,5 @@
-export const coins = [
-  [0, 6], [-1.7, 4], [0.92, 2], [0, -2],
-  [0, -6], [0, -9], [-1.6, -12], [1.7, -14],
-];
+import {world,trial,lightStars,trail} from "./worlds.js";
+export const coins=trail(world.id);
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const enemy = (z, hp, boss = false, role = boss ? "guardian" : "little", x = 0) => ({
@@ -36,7 +34,7 @@ export const lanternClear=q=>!q.chapter||q.foes.slice(7,9).every(e=>!e.hp);
 export const gardenClear=q=>!q.chapter||q.foes.slice(9,11).every(e=>!e.hp);
 export const chapterRoles=["scout","runner","shield","runner"];
 export const canShow = (q,e) => e.area==="lantern"?true:e.area==="garden"?q.bridgeCheckpoint&&!q.relic: e.role==="captain" ? waveClear(q)&&!q.foes[0].hp : ["scout","shield","runner"].includes(e.role) ? !q.foes[0].hp : true;
-export function create({squads=true,chapter=false}={}) {
+export function create({squads=true,chapter=false,realm=world.id}={}) {
   return {
     x: 0, y: 0, z: chapter?22:8, vy: 0, angle: 0, hp: 5, inv: 0,
     swing: 0, strike: null, combo: 0, comboTime: 0, queue: null, queueTime: 0,
@@ -52,12 +50,12 @@ export function create({squads=true,chapter=false}={}) {
       {...enemy(6.1,2,false,"shield",9.1),area:"garden"},
       {...enemy(8.4,2,false,"runner",11.1),area:"garden"}
     ]:[])],
-    chapter, lanternCheckpoint:false, relic:false, support:chapter?1:0, ward:0, wardFlash:0,
+    realm,stars:0,chapter, lanternCheckpoint:false, relic:false, support:chapter?1:0, ward:0, wardFlash:0,
     giri:{x:1.7,z:chapter?23.4:6.4,walk:0,angle:0,y:0}, elapsed:0,
     won: false, tip: "", tipTime: 0, checkpoint: false, bridgeCheckpoint:false, perfect: 0, squads, waveDelay:0,
   };
 }
-export const open = q => lanternClear(q) && q.collected.size >= 5 && !q.foes[0].hp && waveClear(q) && captainClear(q);
+export const open = q => !trial(q) && lanternClear(q) && q.collected.size >= 5 && !q.foes[0].hp && waveClear(q) && captainClear(q);
 export function grainCount(q) {
   const n = q.collected.size;
   return open(q) ? `◆ ${n}/8 bonus` : `◆ ${Math.min(5, n)}/5`;
@@ -65,6 +63,7 @@ export function grainCount(q) {
 export function goal(q) {
   if(q.chapter&&!lanternClear(q))return "Lantern path · clear the ambush";
   if(q.chapter&&q.bridgeCheckpoint&&!q.relic&&q.x>4.7)return gardenClear(q)?"Claim the Jade Seal":"Defeat the garden sentries";
+  if(q.bridgeCheckpoint&&trial(q))return trial(q);
   if (!q.foes[1].hp) return "Ring the bell";
   if (!q.foes[0].hp) {
     if(!waveClear(q))return "Clear the village squad";
@@ -76,11 +75,11 @@ export function goal(q) {
 export function attackProfile(e) { return patterns[e.pattern] || patterns.stomp; }
 export function exposed(e) { return guarded(e) && e.phase === "recover" && e.exposed; }
 export function retry(q) {
-  const next=create({squads:q.squads,chapter:q.chapter});
+  const next=create({squads:q.squads,chapter:q.chapter,realm:q.realm});
   if(!q.checkpoint && !q.bridgeCheckpoint&&!q.lanternCheckpoint)return next;
   if(q.chapter){
     next.lanternCheckpoint=true;next.foes.slice(7,9).forEach(e=>e.hp=0);
-    next.elapsed=q.elapsed;next.relic=q.relic;
+    next.stars=q.stars;next.elapsed=q.elapsed;next.relic=q.relic;
     if(q.relic)next.foes.slice(9,11).forEach(e=>e.hp=0);
     next.support=q.support;
   }
@@ -104,7 +103,7 @@ export function retry(q) {
   return next;
 }
 function move(q, dx, dz) {
-  const limitZ=q.squads && (q.foes[0].hp || !waveClear(q)) ? -4.35 : open(q) ? -27 : -15.9;
+  const limitZ=q.squads && (q.foes[0].hp || !waveClear(q) || (q.realm==="bloom"&&!q.relic)) ? -4.35 : open(q) ? -27 : -15.9;
   const lower=q.chapter&&!lanternClear(q)?10.55:limitZ;
   q.z = clamp(q.z + dz, lower, q.chapter?24:10.4);
   if(q.chapter){
@@ -205,6 +204,7 @@ export function step(q, input, dt, emit) {
   q.y = Math.max(0, q.y + q.vy * dt);
   if (!q.y) q.vy = 0;
   if (!q.chapter&&distance(q, { x:2,z:6.4 }) < 1.63) tell("Giri • Tap Slash to chain cuts; hold for a heavy cut.");
+  if(lightStars(q)){tell(q.stars===7?"All three stars shine!":"Star lit!");emit("star",q);}
   coins.forEach(([cx,cz], i) => {
     if (!q.collected.has(i) && Math.hypot(q.x-cx,q.z-cz) < 1.16) {
       q.collected.add(i); emit("coin", {x:cx,z:cz});
@@ -219,10 +219,10 @@ export function step(q, input, dt, emit) {
   }
   if(q.chapter&&q.z<=13.2&&!lanternClear(q))tell("Clear the lantern ambush to enter the village!");
   if(q.squads&&q.z<=-4.30&&(q.foes[0].hp||!waveClear(q)))tell("Clear the squad to cross the bridge!");
-  if (q.z <= -15.8 && !open(q)) tell(!captainClear(q) ? "Defeat the bridge captain!" : "Find five grains to open the gate.");
+  if (q.z <= -15.8 && !open(q)) tell(trial(q)||(!captainClear(q) ? "Defeat the bridge captain!" : "Find five grains to open the gate."));
   if(q.squads&&!q.bridgeCheckpoint&&!q.foes[0].hp&&waveClear(q)){
     q.bridgeCheckpoint=true; q.hp=5;
-    tell(q.chapter?"Bridge secured • Optional garden east, or cross bridge":"Bridge secured • Hearts restored");emit("checkpoint",q);
+    tell(q.realm==="bloom"?"Go back and turn right for the seal":q.chapter?"Bridge secured • Optional garden east, or cross bridge":"Bridge secured • Hearts restored");emit("checkpoint",q);
   }
   if (!q.checkpoint && open(q) && q.z < -17) {
     q.checkpoint = true; q.hp = 5;

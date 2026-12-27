@@ -1,3 +1,5 @@
+import {world,realms,worldStorage,stars,frost,bloom} from "./worlds.js";
+import {scenery} from "./scenery.js";
 import {soundtrack} from "./soundtrack.js";
 import {readProgress,writeProgress,capture,restore,finish} from "./progress.js";
 import {cinema} from "./cinema.js";
@@ -36,6 +38,7 @@ const scene = new T.Scene(),
 const illuminate = lighting(scene, renderer);
 await progress(32);
 const { petals, arch } = village(scene);
+const landscape=scenery(scene);
 await progress(62);
 const [bakedRiku,bakedGiri] = await Promise.all([loadRikuSculpt(),loadGiriSculpt()]);
 const riku = hero(scene, false, bakedRiku),
@@ -225,8 +228,21 @@ const keys = new Set(),
   stick = { x: 0, z: 0, id: null };
 let releaseStick = null, clearFade = null, cancelCharge = null;
 let jump = false, slash = false, heavy = false, dodge = false, storm = false, support=false;
-let storage;try{storage=window.localStorage}catch{}
+let storage;try{storage=worldStorage(window.localStorage,world.id)}catch{}
 const progressState=readProgress(storage);
+const selector=el("world");
+function travel(id){
+ if(id===world.id)return;
+ location.hash=id;
+ location.reload();
+}
+for(const [i,w] of realms.entries())selector.add(new Option((i+1)+" · "+w.name,w.id));
+selector.value=world.id;
+selector.onchange=()=>travel(selector.value);
+const nextWorld=realms[realms.indexOf(world)+1];
+el("travel").onclick=()=>travel(nextWorld.id);
+document.querySelector(".chapter").textContent=world.id==="village"?"THE LOST BELL":world.name.toUpperCase();
+
 let lastResult=null;
 function save(){
   if(q.chapter&&q.lanternCheckpoint&&!q.won){progressState.checkpoint=capture(q);writeProgress(storage,progressState);}
@@ -235,11 +251,12 @@ function refreshTitle(){
   el("start").textContent=progressState.checkpoint?"Continue":"Play";
   el("newRun").hidden=!progressState.checkpoint;
   const r=progressState.record;
-  el("record").textContent=r?("Best run: "+r.grains+"/8 grains · "+(r.relic?"Jade Seal found":"Jade Seal undiscovered")+" · "+r.seconds+"s"):"Explore the village. Find the hidden Jade Seal.";
+  el("record").textContent=r?("Best run: "+r.grains+"/8 grains · "+(r.relic?"Jade Seal found":"Jade Seal undiscovered")+" · "+r.seconds+"s"):world.mission;
 }
 refreshTitle();
 let slashKey = null, chargeStart = null;
 function emit(type, pos) {
+  if(type==="star")type="coin";
   if(["checkpoint","relic","support","coin"].includes(type))save();
   if (type === "hit" || type === "win") impact = reduced ? 0 : 1;
   if(type==="hit"||type==="hurt")hold=pick(.06,.07,.08)
@@ -360,6 +377,8 @@ function screen(to) {
   if(to==="pause")save();
   score?.tick(mode,"village",muted);
   if(to==="title")refreshTitle();
+  el("travel").hidden=to!=="won"||!nextWorld;
+  if(nextWorld)el("travel").textContent="Next · "+nextWorld.name;
   el("cover").hidden = to !== "title";
   el("hud").hidden = to !== "play";
   el("panel").hidden = to === "title" || to === "play" || to === "cast";
@@ -376,6 +395,7 @@ function screen(to) {
           q.collected.size +
           " of 8 golden grains. "+(q.relic?"You recovered the hidden Jade Seal!":"Return to the Jade Garden for the hidden seal.")+" Time: "+(lastResult?.seconds??0)+"s."
         : "Tap Slash for a combo. Hold for a heavy cut. Clear the lantern ambush, village squad and captain. Jump over stomps, dodge sweeps, counter when the guard opens. Giri wards one blow; explore the Jade Garden for an extra ward.";
+    if(to!=="won"&&(bloom||frost))el("copy").textContent=world.mission+" Jump over a stomp. Dodge a tail sweep. Strike when the guard opens.";
   }
 }
 // The boss name card: a title and one line, held for a moment, with a gong.
@@ -402,7 +422,7 @@ function begin(fresh=false) {
     // A retry keeps the cards already seen, like a boss title shown on the first meeting only.
     if(mode!=="lost")shownCards.clear();
     hideCard();
-    q.tip=q.z>15?"Lantern path • Jump over stomps. Giri stays close.":"Continue the Lost Bell quest";q.tipTime=3.2;
+    q.tip=bloom||frost?world.mission:q.z>15?"Lantern path • Jump over stomps. Giri stays close.":"Continue the Lost Bell quest";q.tipTime=3.2;
     follow=null;hold=ending=reveal=impact=0;seen=false;dustCloud.forEach(p=>p.visible=false);
 
     for (const p of sparks) p.visible = false;
@@ -500,6 +520,14 @@ function update(dt) {
   el("support").disabled=q.support<=0||q.ward>0;
   el("supportLabel").textContent=q.ward>0?"Ward active":"Giri ×"+q.support;
   el("chapterTrail").textContent=q.relic?"Jade Seal ✓":q.bridgeCheckpoint&&!q.checkpoint?"Optional: Jade Garden (back, then right)":q.lanternCheckpoint?"Lantern Village":"Lantern Path";
+  if(frost&&!q.checkpoint){
+    const pending=stars.findIndex((_,i)=>!(q.stars&(1<<i)));
+    if(pending>=0){
+      const [x,z]=stars[pending];
+      el("chapterTrail").textContent="★ "+[1,2,4].filter(bit=>bit&q.stars).length+"/3 · "+(Math.hypot(q.x-x,q.z-z)<1.14?"Jump!":Math.abs(z-q.z)>1?(z>q.z?"Back ↓":"Ahead ↑"):(x>q.x?"Right →":"Left ←"));
+    }else el("chapterTrail").textContent="★ 3/3";
+  }
+  if(bloom&&!q.relic&&q.bridgeCheckpoint)el("chapterTrail").textContent=q.z<4.8?"Garden ↓":q.x>5?"Jade Garden":"Garden →";
   el("life").textContent = "♥".repeat(q.hp);
   el("count").textContent = grainCount(q);
   const waveLeft=wave(q).filter(e=>e.hp).length;
@@ -633,7 +661,7 @@ function draw(dt) {
   wardFx.position.set(q.x,0,q.z);wardFx.material.opacity=q.ward>0?.72:q.wardFlash*.65;
   shade.material.opacity=.96-.36*Math.min(1,q.y);
   gate.visible = !open(q) && !title;
-  barricade.visible=!title&&q.squads&&(q.foes[0].hp||!waveClear(q));
+  barricade.visible=!title&&q.squads&&(q.foes[0].hp||!waveClear(q)||bloom&&!q.relic);
   let found=0
   grains.forEach((m, i) => {
     m.visible = !title && !q.collected.has(i);
@@ -715,6 +743,7 @@ function draw(dt) {
     chase(dt);
   }
   arch.visible = title || q.z > -6.5 || cam.position.z < -5.4;
+  landscape(time,q,title,arena,reduced);
   petals(time,q,cam,arena);
   impact = Math.max(0, impact - dt * 4);
   illuminate(cam,time,title?{x:0,z:8}:q,title,reduced?0:impact,arena);
@@ -747,7 +776,7 @@ function frame(now) {
   }
  stats.calls=renderer.info.render.calls;stats.triangles=renderer.info.render.triangles;stats.quality=levels[quality.tier]
  const e=currentThreat(q)||q.foes.find(e=>e.hp&&canShow(q,e));
- Object.assign(stats.combat,{mode,arenaCamera:!!follow?.arena,cameraX:cam.position.x,cameraY:cam.position.y,cameraZ:cam.position.z,x:q.x,z:q.z,y:q.y,hp:q.hp,focus:q.focus,action:q.strike?.kind||"",dodge:q.dodge,dodgeCooldown:q.dodgeCooldown,phase:e?.phase||"",wind:e?.time||0,pattern:e?.pattern||"",enemyX:e?.x??0,enemyZ:e?.z??0,enemyHP:e?.hp??0,boss:!!e?.boss,role:e?.role||"",open:!!e&&exposed(e),checkpoint:q.checkpoint,chapter:q.chapter,lanternCheckpoint:q.lanternCheckpoint,relic:q.relic,ward:q.ward,support:q.support,giriX:q.giri.x,giriZ:q.giri.z,bridgeCheckpoint:q.bridgeCheckpoint,waveLeft:wave(q).filter(e=>e.hp).length,grains:q.collected.size,remainingGrains:coins.map(([x,z],i)=>({x,z,i})).filter(c=>!q.collected.has(c.i)),targets:q.foes.filter(e=>e.hp&&enemyActive(q,e)).map(e=>({role:e.role,x:e.x,z:e.z,hp:e.hp,phase:e.phase,wind:e.time,pattern:e.pattern,guarded:guarded(e),open:exposed(e)}))});
+ Object.assign(stats.combat,{mode,stars:q.stars,arenaCamera:!!follow?.arena,cameraX:cam.position.x,cameraY:cam.position.y,cameraZ:cam.position.z,x:q.x,z:q.z,y:q.y,hp:q.hp,focus:q.focus,action:q.strike?.kind||"",dodge:q.dodge,dodgeCooldown:q.dodgeCooldown,phase:e?.phase||"",wind:e?.time||0,pattern:e?.pattern||"",enemyX:e?.x??0,enemyZ:e?.z??0,enemyHP:e?.hp??0,boss:!!e?.boss,role:e?.role||"",open:!!e&&exposed(e),checkpoint:q.checkpoint,chapter:q.chapter,lanternCheckpoint:q.lanternCheckpoint,relic:q.relic,ward:q.ward,support:q.support,giriX:q.giri.x,giriZ:q.giri.z,bridgeCheckpoint:q.bridgeCheckpoint,waveLeft:wave(q).filter(e=>e.hp).length,grains:q.collected.size,remainingGrains:coins.map(([x,z],i)=>({x,z,i})).filter(c=>!q.collected.has(c.i)),targets:q.foes.filter(e=>e.hp&&enemyActive(q,e)).map(e=>({role:e.role,x:e.x,z:e.z,hp:e.hp,phase:e.phase,wind:e.time,pattern:e.pattern,guarded:guarded(e),open:exposed(e)}))});
  raf=requestAnimationFrame(frame)
 }
 await progress(91)

@@ -52,7 +52,7 @@ export function pearlFinish(material,giri=false) {
       normal=normalize(mix(normal,nonPerturbedNormal,pearl*.14));
     `).replace("#include <opaque_fragment>",`
       float facing=max(0.,dot(normal,normalize(vViewPosition)));
-      float rim=pow(1.-facing,2.);
+      float rim=pow(clamp(1.-facing,0.,1.),2.);
       float wrap=0.;
       #if NUM_DIR_LIGHTS > 0
         float nl=dot(normal,directionalLights[0].direction);
@@ -65,11 +65,15 @@ export function pearlFinish(material,giri=false) {
       #if NUM_DIR_LIGHTS > 0
         vec3 halfVector=normalize(directionalLights[0].direction+normalize(vViewPosition));
         float gloss=pow(max(0.,dot(normal,halfVector)),56.);
-        outgoingLight+=gloss*(pearl*.075+glaze*.021)*vec3(1.,.94,.86);
+        outgoingLight+=gloss*(pearl*.13+glaze*.09)*vec3(1.,.94,.86);
+        // Soft light across the warm and cool sides of the curved grain.
+        float side=smoothstep(-.62,.72,normal.x);
+        vec3 bounce=mix(vec3(.33,.16,.05),vec3(.08,.29,.5),side);
+        outgoingLight+=rim*bounce*(pearl+.22*glaze)*smoothstep(-.72,.5,normal.y);
       #endif
       #include <opaque_fragment>
     `);
   };
-  material.customProgramCacheKey=()=> "reference-pearl-finish-v2-"+(giri?"giri":"riku");
+  material.customProgramCacheKey=()=> "reference-pearl-finish-v3-"+(giri?"giri":"riku");
   return material;
 }

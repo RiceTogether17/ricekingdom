@@ -1,3 +1,4 @@
+import {bloom, frost} from "./worlds.js";
 import {festival, wetLane, lilies} from "./festival.js";
 import {pick} from "./quality.js";
 import { TRAILHEAD } from "./layout.js";
@@ -57,7 +58,7 @@ const leaves = texture(256, 256, (c) => {
     const x=128+Math.cos(a)*r,y=128+Math.sin(a)*r*.89;
     const size=3.3+rand()*5.7;
     c.save();c.translate(x,y);c.rotate(rand()*2*pi);
-    c.fillStyle=["#8e311b","#c54d28","#d77031","#a94223","#e69140","#ad522a"][i%6];
+    c.fillStyle=frost?["#85adca","#baddf1","#f3fafc"][i%3]:bloom?["#fff1dd","#fd779b","#ffc8da","#e9628d"][i%4]:["#8e311b","#c54d28","#d77031","#a94223","#e69140","#ad522a"][i%6];
     c.beginPath();
     for(let k=0;k<10;k++){
       const angle=k*2*pi/10,rad=k%2?size*.42:size;
@@ -69,7 +70,7 @@ const leaves = texture(256, 256, (c) => {
   }
 });
 leaves.emissiveMap=leaves.map;
-leaves.emissive.setRGB(.29,.075,.021);
+leaves.emissive.setHex(frost?0x90c0e1:bloom?0xffabba:0x9a532e);
 leaves.side = T.DoubleSide;
 leaves.transparent = false;
 leaves.alphaTest = 0.42;
@@ -241,6 +242,11 @@ export function village(scene) {
   const pavingMat = paving();
   const pebbles = [1, 2, 3, 4].map((n) => stone(n, pick(1, 2, 2)));
   const land=mossyEarth();
+  if(frost){
+    land.map=null;land.color.setHex(0xc6ddeb);
+    pavingMat.color.setHex(0x93dcff);
+    paint(roof).color.setHex(0xb7dafa);
+  }
   const leavesPos=[],leavesIndex=[];
   // Four sharply tapered curved ribbons (32 triangles per clump). Organic
   // rice shoots rather than rows of solid geometric spikes.
@@ -585,7 +591,7 @@ export function village(scene) {
   leaf.closePath()
   const petals = new T.InstancedMesh(
     new T.ShapeGeometry(leaf),
-    new T.MeshBasicMaterial({ color: 0xff963c, side: T.DoubleSide }),
+    new T.MeshBasicMaterial({ color: frost?0xc7f6ff:bloom?0xffb6dc:0xff963c, side: T.DoubleSide }),
     230,
   );
   scene.add(petals);
@@ -614,10 +620,10 @@ export function village(scene) {
       p.position.set(
         ((i * 7.7 + t * 0.8) % 24) - 12,
         8 - ((i * 1.32 + t * 0.65) % 8),
-        ((i * 7.319) % 44) - 31 + Math.sin(i + t),
+        ((i * 7.319) % 55) - 30 + Math.sin(i + t),
       );
       p.rotation.set(t + i, i + t * 0.8, i);
-      p.scale.set(1.65, 1, 1);
+      p.scale.set(frost?.57:1.4, frost?.57:1, 1);
       p.updateMatrix();
       petals.setMatrixAt(i, p.matrix);
     }

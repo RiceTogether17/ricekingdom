@@ -1,3 +1,4 @@
+import {bloom, frost} from "./worlds.js";
 import {pick} from "./quality.js";
 import * as T from "three";
 import { rand, pi, mesh } from "./models.js";
@@ -132,8 +133,8 @@ export function lighting(scene, renderer) {
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.outputColorSpace=T.SRGBColorSpace
   renderer.toneMappingExposure=1.08
-  scene.fog = new T.FogExp2(0x324d66, 0.039);
-  const moon = new T.DirectionalLight(0xb3d8ff, 3.1);
+  scene.fog = new T.FogExp2(frost?0x678bb6:bloom?0xc2808c:0x314a67, 0.039);
+  const moon = new T.DirectionalLight(frost?0x8cffff:bloom?0xffbd99:0xb3d8ff, 3.1);
   moon.position.set(10, 16, -22);
   moon.target.position.set(0, 0, -8);
   const ambient=new T.HemisphereLight(0xc8dff3, 0x938375, 1.0);
@@ -178,7 +179,12 @@ export function lighting(scene, renderer) {
  vec3 v=normalize(dir);
  vec2 p=(v.xy/max(.2,-v.z)-vec2(.113,.307));
  float d=length(p);
- vec3 hue=mix(vec3(.045,.15,.23),vec3(.003,.007,.034),smoothstep(.01,.51,v.y));
+ vec3 hue=mix(${bloom?"vec3(.96,.38,.21)":frost?"vec3(.068,.26,.43)":"vec3(.061,.165,.252)"},${bloom?"vec3(.14,.048,.23)":"vec3(.003,.007,.034)"},smoothstep(.01,.51,v.y));
+ float ridge=noise(v.xy*vec2(4.,19.))+.33*noise(v.xy*vec2(16.,45.));
+ hue+=${bloom?"vec3(.58,.24,.18)":"vec3(.092,.116,.193)"}*smoothstep(.38,1.,ridge)*(1.-smoothstep(.1,.54,v.y));
+ ${frost?`float band=v.y-.32-.09*sin(6.*v.x+2.*v.z);
+ hue+=vec3(.07,.77,.54)*exp(-abs(band)*10.)*(.24+.76*noise(vec2(51.*v.x,v.y*3.)));
+ hue+=vec3(.19,.095,.54)*exp(-abs(band-.115)*12.);`:""}
  float cloud=sin(55.*v.y+3.*sin(8.*v.x))+sin(146.*v.y-14.*v.x)+.55*sin(320.*v.y+22.*v.x);
  hue+=vec3(.09,.44,.66)*exp(-d*5.7)*(.91+.09*cloud);
  vec2 lunar=p/.113;
@@ -278,7 +284,7 @@ export function lighting(scene, renderer) {
     key.intensity=arena?1.95:title?2.25:1.55;
     key.color.setHex(title?0xfff1e6:arena?0xffeee0:0xffd7af);
     moon.intensity=arena?2.5:title?2.75:3.2;
-    ambient.intensity=arena?.88:title?.83:.84;
+    ambient.intensity=arena?.88:bloom?1.18:frost?1.05:.88;
     scene.fog.density=arena?.013:.031;
     fire.position.set(pos.x - 2.15, 2.2, pos.z + .8);
     fire.intensity = arena?1.6:(title ? 3.8 : 3.3) + Math.sin(t * 4) * 0.23 + Math.min(1,impact) * 7;
