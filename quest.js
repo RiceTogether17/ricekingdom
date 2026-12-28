@@ -68,6 +68,16 @@ export function goal(q) {
     if(q.relic&&!captainClear(q))return "Cross the pads to Thorn Chief";
     if(q.relic&&open(q)&&q.foes[1].hp)return "Beat the Lotus King";
   }
+  if(q.realm==="frost"){
+    if(q.chapter&&!lanternClear(q))return "Clear the snowy pass";
+    if(q.chapter&&q.bridgeCheckpoint&&!q.relic&&q.x>4.7)return gardenClear(q)?"Claim the Jade Seal":"Defeat the glacier sentries";
+    if(q.foes[0].hp)return "Defeat Iceback";
+    if(!waveClear(q))return "Clear the frost patrol";
+    if(!captainClear(q))return "Cross the ice bridge";
+    if(q.bridgeCheckpoint&&trial(q))return trial(q);
+    if(!q.foes[1].hp)return "Ring the summit bell";
+    return open(q)?"Defeat the Crystal Tyrant":"Find 5 grains";
+  }
   if(q.chapter&&!lanternClear(q))return "Lantern path · clear the ambush";
   if(q.chapter&&q.bridgeCheckpoint&&!q.relic&&q.x>4.7)return gardenClear(q)?"Claim the Jade Seal":"Defeat the garden sentries";
   if(q.bridgeCheckpoint&&trial(q))return trial(q);
@@ -230,13 +240,13 @@ export function step(q, input, dt, emit) {
     }
   });
   if(q.chapter&&!q.lanternCheckpoint&&lanternClear(q)){
-    q.lanternCheckpoint=true;q.hp=5;tell((q.realm==="bloom"?"Lake clear! Follow the gold grains.":"Lantern path secured • Giri joins you"));emit("checkpoint",q);
+    q.lanternCheckpoint=true;q.hp=5;tell((q.realm==="bloom"?"Lake clear! Follow the gold grains.":q.realm==="frost"?"Snowy pass secured • Giri joins you":"Lantern path secured • Giri joins you"));emit("checkpoint",q);
   }
   if(q.chapter&&q.bridgeCheckpoint&&!q.relic&&gardenClear(q)&&distance(q,{x:11.5,z:7.2})<1.3){
     q.relic=true;q.support=Math.min(2,q.support+1);q.hp=Math.min(5,q.hp+1);tell("Jade Seal found! +1 bamboo ward");emit("relic",q);
   }
-  if(q.chapter&&q.z<=13.2&&!lanternClear(q))tell((q.realm==="bloom"?"Beat the lake herd first!":"Clear the lantern ambush to enter the village!"));
-  if(q.squads&&q.z<=-4.30&&(q.foes[0].hp||!waveClear(q)))tell((q.realm==="bloom"?"Beat the herd first!":"Clear the squad to cross the bridge!"));
+  if(q.chapter&&q.z<=13.2&&!lanternClear(q))tell((q.realm==="bloom"?"Beat the lake herd first!":q.realm==="frost"?"Clear the snowy pass first!":"Clear the lantern ambush to enter the village!"));
+  if(q.squads&&q.z<=-4.30&&(q.foes[0].hp||!waveClear(q)))tell((q.realm==="bloom"?"Beat the herd first!":q.realm==="frost"?"Clear the frost patrol to cross the ice bridge!":"Clear the squad to cross the bridge!"));
   if (q.z <= -15.8 && !open(q)) tell(trial(q)||(!captainClear(q) ? (q.realm==="bloom"?"Beat Thorn Chief!":"Defeat the bridge captain!") : "Find five grains to open the gate."));
   if(q.squads&&!q.bridgeCheckpoint&&!q.foes[0].hp&&waveClear(q)){
     q.bridgeCheckpoint=true; q.hp=5;
@@ -285,7 +295,7 @@ export function step(q, input, dt, emit) {
         if (!e.hp) {
           e.fallen=.55;
           if(q.squads&&e.role==="little")q.waveDelay=.55;
-          tell(e.area==="lantern"?(q.realm==="bloom"?"Beat the lake herd!":"Clear the lantern sentries!"):e.area==="garden"?"Search for the Jade Seal!":e.boss ? "The bell is free!" : e.role==="captain" ? "Captain defeated! Enter the shrine." : e.role==="little" && q.squads ? (q.realm==="bloom"?"Here comes the horn herd!":"The village squad approaches!") : waveClear(q) ? (q.realm==="bloom"?"Cross the lily pads!":"Cross the red bridge!") : "Keep the squad in front of you!");
+          tell(e.area==="lantern"?(q.realm==="bloom"?"Beat the lake herd!":"Clear the lantern sentries!"):e.area==="garden"?"Search for the Jade Seal!":e.boss ? "The bell is free!" : e.role==="captain" ? "Captain defeated! Enter the shrine." : e.role==="little" && q.squads ? (q.realm==="bloom"?"Here comes the horn herd!":"The village squad approaches!") : waveClear(q) ? (q.realm==="bloom"?"Cross the lily pads!":q.realm==="frost"?"Cross the ice bridge!":"Cross the red bridge!") : "Keep the squad in front of you!");
         }
       }
     }

@@ -1,4 +1,5 @@
 import {lotusDino,herdNames} from "./lotus.js";
+import {frostDino,frostNames} from "./frost.js";
 import {world,realms,worldStorage,stars,frost,bloom} from "./worlds.js";
 import {scenery} from "./scenery.js";
 import {soundtrack} from "./soundtrack.js";
@@ -44,7 +45,7 @@ await progress(62);
 const [bakedRiku,bakedGiri] = await Promise.all([loadRikuSculpt(),loadGiriSculpt()]);
 const riku = hero(scene, false, bakedRiku),
   giri = hero(scene, true, bakedGiri),
-  foes = bloom ? ["little","guardian",...troopRoles,...chapterRoles].map(role=>lotusDino(scene,role)) : [dino(scene, false), dino(scene, true), ...[...troopRoles,...chapterRoles].map(role=>troopDino(scene,role))];
+  foes = bloom ? ["little","guardian",...troopRoles,...chapterRoles].map(role=>lotusDino(scene,role)) : frost ? ["little","guardian",...troopRoles,...chapterRoles].map(role=>frostDino(scene,role)) : [dino(scene, false), dino(scene, true), ...[...troopRoles,...chapterRoles].map(role=>troopDino(scene,role))];
 giri.root.position.set(2, 0, 6.4);
 giri.root.rotation.y = -0.62;
 giri.root.scale.setScalar(0.86);
@@ -150,7 +151,7 @@ const grains=coins.map(([x,z])=>{
   g.add(light);
   return g;
 });
-const ringBell = templeBell(scene);
+const ringBell = templeBell(scene,frost);
 for(const g of grainParts){
   g.traverse(o=>{
     if(!o.material?.emissive)return
@@ -158,22 +159,23 @@ for(const g of grainParts){
     o.material.emissive.copy(o.material.color).multiplyScalar(.84)
   })
 }
+const gateColour=frost?0x468aaf:0x9e3320, railColour=frost?0x2f546c:0x572731;
 const gate = group(scene, 0, 0, -16.72);
-for (let i = -5; i <= 5; i++) box(gate, 0x9e3320, i, 1.2, 0, 0.36, 2.4, 0.29);
-for (let i of [0.58, 1.96]) box(gate, 0x572731, 0, i, 0, 11, 0.27, 0.38);
+for (let i = -5; i <= 5; i++) box(gate, gateColour, i, 1.2, 0, 0.36, 2.4, 0.29);
+for (let i of [0.58, 1.96]) box(gate, railColour, 0, i, 0, 11, 0.27, 0.38);
 batch(gate);
 const barricade=group(scene,0,0,-4.44);
-for(const x of [-1.85,1.85]){box(barricade,0x9c3529,x,.64,0,.19,1.28,.22);box(barricade,0xd6a75f,x,1.32,0,.29,.13,.29);}
-for(const y of [.48,.88])box(barricade,0x703f30,0,y,0,3.7,.18,.26);
+for(const x of [-1.85,1.85]){box(barricade,frost?gateColour:0x9c3529,x,.64,0,.19,1.28,.22);box(barricade,0xd6a75f,x,1.32,0,.29,.13,.29);}
+for(const y of [.48,.88])box(barricade,frost?railColour:0x703f30,0,y,0,3.7,.18,.26);
 for(let i=-1;i<=1;i++)box(barricade,0xdeb05b,i*.95,.66,.17,.20,.20,.045).rotation.z=Math.PI/4;
 batch(barricade);
 const lanternGate=group(scene,0,0,10.42);
-for(const x of [-4.5,-2.25,0,2.25,4.5])box(lanternGate,0x9d3b26,x,.65,0,.19,1.3,.21);
-for(const y of [.5,.95])box(lanternGate,0x794531,0,y,0,9.25,.22,.24);
+for(const x of [-4.5,-2.25,0,2.25,4.5])box(lanternGate,frost?gateColour:0x9d3b26,x,.65,0,.19,1.3,.21);
+for(const y of [.5,.95])box(lanternGate,frost?railColour:0x794531,0,y,0,9.25,.22,.24);
 batch(lanternGate);
 const gardenGate=group(scene,4.9,0,7.15);
-for(const z of [-2.35,0,2.35])box(gardenGate,0x6b4531,0,.6,z,.18,1.2,.19);
-for(const y of [.45,.85])box(gardenGate,0x90563d,0,y,0,.22,.16,4.85);
+for(const z of [-2.35,0,2.35])box(gardenGate,frost?gateColour:0x6b4531,0,.6,z,.18,1.2,.19);
+for(const y of [.45,.85])box(gardenGate,frost?railColour:0x90563d,0,y,0,.22,.16,4.85);
 batch(gardenGate);
 const seal=group(scene,11.5,.8,7.2);
 tube(seal,0x33665c,0,.05,0,.65,.22,.73,8);
@@ -403,7 +405,8 @@ function screen(to) {
 const shownCards=new Set()
 function hideCard(){el("foeCard").hidden=true;el("foeCard").classList.remove("show")}
 function showCard(key){
-  const card=el("foeCard"),{title,line}=CARDS[key]
+  const frostCards={squad:{title:"Frost Patrol",line:"Four armoured dinos"},captain:{title:"Frost Champion",line:"Keeper of the ice bridge"},guardian:{title:"Crystal Tyrant",line:"Guardian of the summit bell"},rage:{title:"The Crystal Tyrant roars",line:"Dodge the tail sweep!"}};
+  const card=el("foeCard"),{title,line}=(frost?frostCards:CARDS)[key]
   el("foeTitle").textContent=title
   el("foeLine").textContent=line
   card.hidden=false
@@ -538,7 +541,7 @@ function update(dt) {
   el("enemy").hidden = !active;
   if(active){
     el("health").style.width=(100*active.hp)/active.max+"%";
-    const names=bloom?herdNames:{guardian:"Shrine guardian",captain:"Bridge captain",shield:"Shield dino",runner:"Rushing dino",scout:"Scout",little:"Little dino"};
+    const names=bloom?herdNames:frost?frostNames:{guardian:"Shrine guardian",captain:"Bridge captain",shield:"Shield dino",runner:"Rushing dino",scout:"Scout",little:"Little dino"};
     el("enemyName").textContent=names[active.role]+(guarded(active) ? " · "+(exposed(active)?"OPEN":"GUARDED"):"");
   }
   const charging = touchCharge ?? chargeStart;
