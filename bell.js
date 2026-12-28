@@ -35,13 +35,13 @@ export function dropHeight(t) {
 }
 
 // A bronze temple bell in a small lacquered frame, drawn from simple solids.
-export function templeBell(scene) {
+export function templeBell(scene,frost=false) {
   const root = group(scene, BELL.x, 0, BELL.z);
   const frame = group(root);
-  const red = paint(0x8f2718),
-    wood = paint(0x542d23),
-    roof = paint(0x203341),
-    stone = paint(0x6b6a66),
+  const red = paint(frost?0x4c93b1:0x8f2718),
+    wood = paint(frost?0x2e5068:0x542d23),
+    roof = paint(frost?0xc3dfec:0x203341),
+    stone = paint(frost?0x6a8ba9:0x6b6a66),
     rope = paint(0xd9b46a);
   for (const s of [-1, 1]) {
     box(frame, stone, s * 1.3, 0.12, 0, 0.46, 0.24, 0.46, 0.05);
@@ -53,12 +53,21 @@ export function templeBell(scene) {
   box(frame, wood, 0, 3.3, 0, 2.6, 0.12, 0.18);
   // A short rail carries the striker on Riku's side of the bell.
   box(frame, wood, 0, 3.55, 0.75, 0.16, 0.14, 1.5);
+  if(frost){
+    // Crystal summit pavilion: a sharp faceted canopy with icy eaves;
+    // the striker and bell pivot positions are identical to the original.
+    const hood=mesh(frame,new T.ConeGeometry(1.36,1.12,4),roof,0,4.17,0);
+    hood.rotation.y=pi/4;hood.scale.set(1.75,1,1.17);
+    mesh(frame,new T.OctahedronGeometry(.24),red,0,4.90,0).scale.y=1.45;
+  }else{
   // A small swept roof, matching the shrine hall behind it.
   const cover = sweptRoof({ width: 4.3, depth: 2.7, rise: 0.72, lift: 0.32, hip: 0.6, tile: 0.24, thick: 0.08, rows: 6 });
   mesh(frame, cover, roof, 0, 3.66, 0);
   const { half } = cover.userData.ridge;
   box(frame, roof, 0, 4.42, 0, half * 2 + 0.3, 0.16, 0.2);
   for (const s of [-1, 1]) box(frame, red, 0, 3.6, s * 1.2, 3.7, 0.08, 0.08);
+
+  }
 
   // The bell itself: a cast bronze shell with bands, studs and a hanging loop.
   const bell = group(root, 0, BELL.crown, 0);

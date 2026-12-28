@@ -1,4 +1,5 @@
 import {lotusLake} from "./lotus.js";
+import {frostPeak} from "./frost.js";
 import {bloom, frost} from "./worlds.js";
 import {festival, wetLane, lilies} from "./festival.js";
 import {pick} from "./quality.js";
@@ -241,15 +242,11 @@ function gate(g, z) {
 }
 export function village(scene) {
   if(bloom)return lotusLake(scene,maple);
+  if(frost)return frostPeak(scene);
   const g = group(scene);
   const pavingMat = paving();
   const pebbles = [1, 2, 3, 4].map((n) => stone(n, pick(1, 2, 2)));
   const land=mossyEarth();
-  if(frost){
-    land.map=null;land.color.setHex(0xc6ddeb);
-    pavingMat.color.setHex(0x93dcff);
-    paint(roof).color.setHex(0xb7dafa);
-  }
   const leavesPos=[],leavesIndex=[];
   // Four sharply tapered curved ribbons (32 triangles per clump). Organic
   // rice shoots rather than rows of solid geometric spikes.

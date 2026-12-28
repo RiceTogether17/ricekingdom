@@ -126,9 +126,45 @@ export function guardianCamera(f,cam,q,dt,o){
   cam.lookAt(f.aim);
   return f;
 }
+// Jade Garden is an east-facing side courtyard, not a straight lane. The
+// shoulder camera can swing backwards through the garden's tall scenery and
+// place one sentry behind Riku. Keep a dedicated elevated, north-up view here,
+// including both living sentries, rather than orbiting towards the latest foe.
+export const GARDEN_SENTRY={top:1.95,half:.87};
+export const inGardenCourt=q=>q.realm==="bloom"&&q.chapter&&q.bridgeCheckpoint&&q.x>4.68&&q.z>=4.8&&q.z<=9.5;
+export function gardenCamera(f,cam,q,dt,o){
+  const subjects=[{x:q.x,z:q.z,y:q.y,size:RIKU},...q.foes.filter(e=>e.area==="garden"&&e.hp).map(e=>({x:e.x,z:e.z,y:0,size:GARDEN_SENTRY}))];
+  const count=subjects.length, tall=o.portrait, aim=new T.Vector3(
+    subjects.reduce((sum,p)=>sum+p.x,0)/count,.62,
+    subjects.reduce((sum,p)=>sum+p.z,0)/count
+  );
+  const vertical=Math.tan(T.MathUtils.degToRad(cam.fov*.5)),horizontal=vertical*cam.aspect;
+  const back=new T.Vector3(0,.895,.446).normalize(),up=new T.Vector3(0,back.z,-back.y);
+  const corners=[];
+  for(const p of subjects)for(const dx of [-p.size.half,p.size.half])for(const dz of [-p.size.half,p.size.half])for(const h of [p.y,p.y+p.size.top])
+    corners.push(new T.Vector3(p.x+dx,h,p.z+dz));
+  const fit=center=>{
+    let d=tall?8.3:7.1;
+    for(const p of corners){
+      const v=p.clone().sub(center),depth=v.dot(back);
+      d=Math.max(d,depth+Math.abs(v.x)/(horizontal*.82),depth+Math.abs(v.dot(up))/(vertical*.58));
+    }
+    return d;
+  };
+  if(!f?.garden)f={garden:true,aim:aim.clone(),distance:fit(aim)};
+  else{
+    f.aim.lerp(aim,1-Math.exp(-dt*12));
+    const needed=fit(f.aim);
+    f.distance=Math.max(needed,damp(f.distance,needed,3,dt));
+  }
+  cam.position.copy(f.aim).addScaledVector(back,f.distance);
+  cam.lookAt(f.aim);
+  return f;
+}
 export function followCamera(f, cam, q, dt, o) {
   if(inGuardianArena(q)&&!o.ending)return guardianCamera(f,cam,q,dt,o);
-  if(f?.arena)f=null;
+  if(inGardenCourt(q)&&!o.ending)return gardenCamera(f,cam,q,dt,o);
+  if(f?.arena||f?.garden)f=null;
   const portrait = o.portrait;
   const lock = target(q);
   if (!f) f = { x: q.x, z: q.z, vx: 0, vz: 0, lock: lock?.weight ?? 0, big: lock?.big ? 1 : 0, side: q.x > 0.4 ? -1 : 1, yaw: 0 };

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { create, coins } from "./quest.js";
-import { followCamera, occlusion, fadeFor, screenBox, RIKU, LITTLE, BIG, LANE, target } from "./camera.js";
+import { followCamera, occlusion, fadeFor, screenBox, RIKU, LITTLE, BIG, LANE, target, GARDEN_SENTRY } from "./camera.js";
 import { ropes, ropePoint, ropeShown } from "./festival.js";
 
 const screens = [
@@ -267,4 +267,35 @@ test("the first view down the lantern path has no fence or lantern in front of t
           assert.ok(!(seen && overRiku && pz > q.z), `prop in front of Riku at (${px}, ${pz}): ${s.name}, Riku at ${x}, ${z}`);
         }
       }
+});
+
+test("the garden camera fits Riku and both sentries in portrait and landscape, independent of target changes", () => {
+  for(const s of screens){
+    const q=create({chapter:true,realm:"bloom"});q.bridgeCheckpoint=true;
+    q.foes[0].hp=0;
+    const cam=new T.PerspectiveCamera(s.portrait?56:46,s.aspect,.1,145);
+    let state=null;
+    for(let i=0;i<240;i++){
+      q.x=8.5+3.7*Math.sin(i*.04);q.z=7.15+2.3*Math.cos(i*.04);
+      q.y=i%45<10?.8:0;
+      q.foes[9].x=6.8+2.5*Math.sin(i*.065);q.foes[10].x=9.2+2.6*Math.cos(i*.065);
+      q.foes[9].z=6.1;q.foes[10].z=8.4;
+      q.foes[9].phase=i%50<25?"charge":"recover";
+      q.foes[10].phase=i%50<25?"recover":"charge";
+      state=followCamera(state,cam,q,1/60,options(s.portrait));
+      cam.updateMatrixWorld();
+      assert.ok(state.garden, s.name);
+      const view=new T.Vector3();cam.getWorldDirection(view);
+      assert.ok(Math.abs(view.x)<1e-6&&view.y<-.89);
+      for(const e of [q,...q.foes.slice(9,11)]){
+        const isPlayer=e===q;
+        const b=screenBox(cam,e.x,e.z,isPlayer?{...RIKU,top:RIKU.top+q.y}:GARDEN_SENTRY);
+        assert.ok(b[0]>=-.86&&b[2]<=.86&&b[1]>=-.80&&b[3]<=.65,s.name+" bounds "+b);
+      }
+    }
+    // After the seal, retain the fixed court view until Riku leaves it.
+    q.relic=true;q.foes[9].hp=q.foes[10].hp=0;
+    state=followCamera(state,cam,q,1/60,options(s.portrait));assert.ok(state.garden);
+    q.x=3;state=followCamera(state,cam,q,1/60,options(s.portrait));assert.ok(!state.garden);
+  }
 });

@@ -12,6 +12,8 @@ import {
 } from "./models.js";
 import { pick } from "./quality.js";
 import { shrineStone } from "./atmosphere.js";
+import { active } from "./quest.js";
+import { makeOccluder, clearSightlines } from "./sightlines.js";
 
 export const herdNames = {
   scout: "Petal horn",
@@ -141,8 +143,13 @@ export function lotusDino(scene, role) {
 export function lotusLake(scene, maple) {
   const land = group(scene),
     arch = group(scene),
+    foreground = group(scene),
+    removable = [],
     rim = 0xe7b766,
     deep = 0x194354;
+  // Preserve a separate batch for tall scenery close to the player's path.
+  // The old single land batch permanently baked these trees into the view.
+  const removableGroup = () => { const g = group(foreground); removable.push(g); return g; };
   const stone = new T.MeshStandardMaterial({
     ...shrineStone(),
     color: 0xb2f3e6,
@@ -215,12 +222,15 @@ export function lotusLake(scene, maple) {
       z = 29 - Math.floor(i / 2) * 2.95,
       x = s * (12 + rand() * 7 + (s > 0 && z > 0 && z < 15 ? 7 : 0)),
       h = 3 + rand() * 12;
-    const rock = mesh(land, cliff, i % 3 ? 0x355362 : 0x476873, x, 0, z);
+    // The east bank lies near the widened Jade Garden combat camera. Keep
+    // those cliffs separately removable along with any tree on the ridge.
+    const bank = x > 0 && z > 12 && z < 30 && x < 18 ? removableGroup() : land;
+    const rock = mesh(bank, cliff, i % 3 ? 0x355362 : 0x476873, x, 0, z);
     rock.scale.set(4, h, 4);
     rock.rotation.y = i;
-    const top = mesh(land, cliff, 0x346453, x, h * 0.82, z);
+    const top = mesh(bank, cliff, 0x346453, x, h * 0.82, z);
     top.scale.set(3.7, h * 0.19, 3.8);
-    if (i % 3 === 0) maple(land, x, z, 1).position.y = h * 0.87;
+    if (i % 3 === 0) maple(bank, x, z, 1).position.y = h * 0.87;
   }
   for (const [x, z, h, w] of [
     [-9, 9, 8, 3.7],
@@ -230,7 +240,7 @@ export function lotusLake(scene, maple) {
     [-4.5, -32, 14, 6],
     [4.5, -32, 14, 6],
   ]) {
-    const wall = group(land, x, 0, z);
+    const wall = group(removableGroup(), x, 0, z);
     wall.rotation.y = z < -30 ? 0 : -Math.sign(x) * 1.04;
     box(wall, deep, 0, h / 2 - 1, -2, w + 1, h + 2, 3.8);
     for (let k = -2; k <= 2; k++)
@@ -271,7 +281,7 @@ export function lotusLake(scene, maple) {
     [8, -28, 1.65],
   ]) {
     island(x, z, 1.52);
-    maple(land, x, z, s);
+    maple(removableGroup(), x, z, s);
   }
   // The moon door frames the captain. Hide it when the camera crosses it.
   for (const [g, z, r] of [
@@ -317,13 +327,17 @@ export function lotusLake(scene, maple) {
     }
   }
   batch(land);
-  land.traverse((o) => {
+  for (const prop of removable) batch(prop);
+  const occluders = removable.map(makeOccluder);
+  const configure = (o) => {
     if (o.isMesh) {
       o.receiveShadow = true;
       o.castShadow =
         o.material !== pool && o.material !== falls && o.material !== stone;
     }
-  });
+  };
+  land.traverse(configure);
+  foreground.traverse(configure);
   const drift = new T.InstancedMesh(
     new T.CircleGeometry(0.063, 6),
     new T.MeshBasicMaterial({ color: 0xffa7c3, side: T.DoubleSide }),
@@ -336,6 +350,12 @@ export function lotusLake(scene, maple) {
     arch,
     petals(t, q, cam, arena) {
       arch.visible = cam.position.z < -12.3 || q.z > -10.6;
+      // Check the actual camera-to-fighter lines on every frame, including
+      // the Jade Garden sentries and the approaches before and after a duel.
+      // Do not remove background trees that never enter a combat sightline.
+      const subjects = [{ x: q.x, y: q.y, z: q.z },
+        ...q.foes.filter(e => e.hp && active(q,e)).map(e => ({ x:e.x, z:e.z, top:e.boss?2.7:1.95, half:e.boss?1.05:.87 }))];
+      clearSightlines(occluders, cam, subjects);
       pool.map.offset.x = t * 0.013;
       falls.map.offset.y = t * 0.59;
       drift.count = arena ? 0 : pick(70, 130, 200);
