@@ -70,7 +70,9 @@ export function cinema(renderer){
    base.camera=blur.camera=camera
    blur.enabled=focus>0&&quality.tier===2
    blur.uniforms.focus.value=focus
-   bloom.strength=pick(0,.16,.28)
+   bloom.threshold=scene.userData.artisanDepth?1.25:.97
+   bloom.strength=scene.userData.artisanDepth?pick(0,.12,.22):pick(0,.16,.28)
+   bloom.radius=scene.userData.artisanDepth?.43:.56
    grade.intensity=pick(0,.52,.78)
    finish.uniforms.clock.value=t
    finish.uniforms.amount.value=0

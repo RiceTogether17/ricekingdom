@@ -177,7 +177,8 @@ export function followCamera(f, cam, q, dt, o) {
   f.lock = damp(f.lock, lock?.weight ?? 0, 4, dt);
   if (lock) f.big = damp(f.big, lock.big ? 1 : 0, 4, dt);
   const pickShot = (name) => SHOTS[name][portrait ? "tall" : "land"];
-  const explore = pickShot("explore"),
+  const courtyard=q.realm==="village"&&q.chapter? smoothstep(q.z,10.45,15.5):0;
+  const explore = pickShot("explore").map((value,i)=>lerp(value,(portrait?[9.35,4.45,.25,3.2]:[7.7,3.55,.14,3.5])[i],courtyard)),
     fight = (f.big > 0.5 ? pickShot("big") : pickShot("little")).map((v, i) =>
       lerp(pickShot("little")[i], pickShot("big")[i], f.big),
     );
@@ -209,7 +210,8 @@ export function followCamera(f, cam, q, dt, o) {
   const foe = lock?.foe;
   const fx = foe ? lerp(q.x, foe.x, 0.45) : q.x,
     fz = foe ? lerp(q.z, foe.z, 0.45) : q.z;
-  const aimX = lerp(q.x - Math.sin(f.yaw) * ahead, fx, f.lock) + lead * f.vx;
+  const revealStreet=portrait?.80*courtyard*(1-f.lock)*f.sideEase:0;
+  const aimX = lerp(q.x - Math.sin(f.yaw) * ahead, fx, f.lock) + lead * f.vx - revealStreet;
   const aimZ = lerp(q.z - Math.cos(f.yaw) * ahead, fz, f.lock) + lead * f.vz;
   const aimY = lerp(1.05, lerp(0.9, 1.15, f.big), f.lock) + 0.29 * q.y;
   // Offset the look point a little to the camera's side, so Riku sits off centre.

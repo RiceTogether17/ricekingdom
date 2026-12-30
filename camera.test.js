@@ -299,3 +299,15 @@ test("the garden camera fits Riku and both sentries in portrait and landscape, i
     q.x=3;state=followCamera(state,cam,q,1/60,options(s.portrait));assert.ok(!state.garden);
   }
 });
+
+test('the artisan approach shows both characters while revealing the street on phone screens', () => {
+  for(const s of screens)for(const x of [-3,0,3]){
+    const q=create({chapter:true,realm:'village'});q.x=x;q.z=22;
+    q.giri.x=x>1?x-1.45:x+1.45;q.giri.z=q.z+1.65;
+    const cam=settle(q,s);
+    assert.ok(onScreen(screenBox(cam,x,q.z,RIKU)),`Riku clipped: ${s.name} ${x}`);
+    assert.ok(onScreen(screenBox(cam,q.giri.x,q.giri.z,{top:1.6,half:.68})),`Giri clipped: ${s.name} ${x}`);
+    assert.ok(Math.abs(cam.position.x)<=LANE);
+    if(x===0){for(const e of q.foes.filter(e=>e.area==='lantern'))assert.ok(onScreen(screenBox(cam,e.x,e.z,LITTLE)),`opening dino clipped: ${s.name} ${e.role}`);}
+  }
+});

@@ -1,3 +1,5 @@
+import {buildLanternDepth} from "./lanternDepth.js";
+import {buildLanternBenchmark} from "./lanternBenchmark.js";
 import {lotusLake} from "./lotus.js";
 import {frostPeak} from "./frost.js";
 import {bloom, frost} from "./worlds.js";
@@ -136,14 +138,15 @@ function maple(g, x, z, s) {
   return t;
 }
 function lantern(g, x, z) {
+  const near=z>10.5;
   tube(g, wood, x, 0.782, z, 0.064, 1.6);
   tube(g, dark, x, 1.312, z, 0.33, 0.114);
-  tube(g, paper, x, 1.645, z, 0.31, 0.586, 0.31, 8);
+  tube(g, near?new T.MeshBasicMaterial({color:new T.Color(1.65,.86,.28)}):paper, x, 1.645, z, 0.31, 0.586, 0.31, 8);
   const halo = new T.Sprite(flame);
   halo.position.set(x, 1.645, z + 0.42);
-  halo.scale.setScalar(3.95);
+  halo.scale.setScalar(near?2.1:3.95);
   g.parent.add(halo);
-  mesh(g, new T.PlaneGeometry(5.8, 5.8), pool, x, 0.045, z).rotation.x =
+  mesh(g, new T.PlaneGeometry(near?3.8:5.8, near?3.8:5.8), pool, x, 0.045, z).rotation.x =
     -pi / 2;
   for (let i = 0; i < 4; i++)
     tube(g, wood, x, 1.42 + i * 0.13, z, 0.318, 0.012, 0.318, 8);
@@ -240,11 +243,12 @@ function gate(g, z) {
       0.044,
     ).rotation.z = -i * 0.57;
 }
-export function village(scene) {
+export function village(scene,artisanArt=null,depthArt=null) {
   if(bloom)return lotusLake(scene,maple);
   if(frost)return frostPeak(scene);
   const g = group(scene);
   const pavingMat = paving();
+  if(depthArt){const lacquer=paint(red);lacquer.color.setHex(0xa54432);lacquer.emissive.setHex(0x290903);lacquer.roughness=.68;}
   const pebbles = [1, 2, 3, 4].map((n) => stone(n, pick(1, 2, 2)));
   const land=mossyEarth();
   const leavesPos=[],leavesIndex=[];
@@ -264,10 +268,10 @@ export function village(scene) {
   riceClump.setIndex(leavesIndex);riceClump.computeVertexNormals();
   for(const colour of [0x859b44,0x9caa51,0xabb360,0x789648])paint(colour).side=T.DoubleSide;
   const fieldPaddies=new T.MeshStandardMaterial({color:0x486f54,roughness:.5,metalness:.14});
-  const lanterns=festival(scene);
+  const lanterns=festival(scene,!!artisanArt);
   const flowers=lilies(scene);
   wetLane(pavingMat);
-  for (let i = 0; i < 38; i++) {
+  if(!depthArt)for (let i = 0; i < 38; i++) {
     const x = ((i % 19) - 9) * 4.7,
       z = -43 - rand() * 15;
     const peak = new T.ConeGeometry(6 + rand() * 6, 15 + rand() * 21, 13, 15);
@@ -323,7 +327,7 @@ export function village(scene) {
     }
     for (const side of [-1, 1])
       for (let i = 0; i < 33; i++) {
-        if(z===-22&&z-10.66+i*.666<-16.1)continue;
+        if((z===-22&&z-10.66+i*.666<-16.1)||(artisanArt&&z===6))continue;
         box(
           g,
           0x565455,
@@ -347,9 +351,9 @@ export function village(scene) {
         rock.rotation.y = i * 2.399;
       }
     for (const s of [-1, 1]) {
-      for (let j=0;j<5;j++) if(z!==-22||z-9+j*4.5>-16)lantern(g,s*3.34,z-9+j*4.5);
+      for (let j=0;j<5;j++) if((z!==-22||z-9+j*4.5>-16)&&!(artisanArt&&z===6&&z-9+j*4.5>10.5))lantern(g,s*3.34,z-9+j*4.5);
       for (let i = 0; i < 3; i++)
-        maple(g, s * (z===-22?15.8+rand():s>0&&z===6&&i>0?14.4+rand():5.7+rand()), z - 10 + i * 8, 0.86 + rand() * 0.27);
+        if(!depthArt&&!(artisanArt&&z===6&&i===2&&s<0))maple(g, s * (z===-22?15.8+rand():s>0&&z===6&&i>0?14.4+rand():5.7+rand()), z - 10 + i * 8, 0.86 + rand() * 0.27);
       for (let i = 0; i < 4; i++) {
         const x = s * (12.54 + i * 4.81),
           y = i * 0.74;
@@ -374,9 +378,9 @@ export function village(scene) {
   box(g,land,0,-.13,TRAILHEAD.groundZ,12.1,.26,TRAILHEAD.groundDepth);
   box(g,pavingMat,0,-.032,TRAILHEAD.groundZ,5.7,.09,TRAILHEAD.groundDepth);
   for(const side of [-1,1]){
-    for(const z of TRAILHEAD.lanterns)lantern(g,side*3.34,z);
-    maple(g,side*5.25,21.8,.82);
-    for(let i=0;i<12;i++)box(g,0x625648,side*2.9,.025,17.3+i*.68,.27,.16,.62);
+    for(const z of TRAILHEAD.lanterns)if(!artisanArt||z===32.6||side===1&&z===22.7||side===-1&&z===18.2)lantern(g,side*3.34,z);
+    if(!artisanArt){if(!depthArt)maple(g,side*5.25,21.8,.82);
+    for(let i=0;i<12;i++)box(g,0x625648,side*2.9,.025,17.3+i*.68,.27,.16,.62); }
   }
   // Low fence marks the trailhead.
   for(const x of [-4.4,-2.2,0,2.2,4.4])box(g,wood,x,.45,TRAILHEAD.fence,.16,.9,.16);
@@ -394,8 +398,8 @@ export function village(scene) {
     const stone=mesh(g,new T.RingGeometry(.52,.57,24),0xd4ab75,x,.033,7.2);
     stone.rotation.x=-pi/2;
   }
-  const updateStreet=streets(scene)
-  for(const x of [-12,15,-21]){
+  const updateStreet=artisanArt?(()=>{}):streets(scene,false)
+  if(!depthArt)for(const x of [-12,15,-21]){
     const z=-38-Math.abs(x)*.21
     for(let i=0;i<6;i++){
       const radius=5.6-i*.56
@@ -404,8 +408,8 @@ export function village(scene) {
     }
     tube(g,0x14243a,x,19,z,.03,5,.26)
   }
-  house(g, 0, -32, 4);
-  for (let i = 0; i < 18; i++)
+  if(!depthArt)house(g, 0, -32, 4);
+  for (let i = 0; i < 18; i++){
     box(
       g,
       i % 2 ? 0x623124 : 0x773c28,
@@ -416,6 +420,11 @@ export function village(scene) {
       0.21,
       0.324,
     );
+    if(depthArt){for(const x of [-1.94,1.94]){
+      // Subtle old iron rivets at deck edges, level with the walking surface.
+      tube(g,0x83745d,x,.051,-5.17-i/3,.027,.014,.027,7);
+    }}
+  }
   for (let s of [-1, 1]) {
     for (let i = 0; i < 5; i++) {
       const x=s*2.25,z=-5-i*1.5
@@ -531,7 +540,7 @@ export function village(scene) {
       for (let i = 0; i < 190; i++) {
         const x = side * (2.92 + rand() * 2.46),
           pz = z + rand() * 22 - 11;
-        if(z===-22&&pz<-16.1)continue;
+        if(z===-22&&pz<-16.1||artisanArt&&z===6&&Math.abs(x)<4.96)continue;
         const height = 0.21 + rand() * 0.48;
         for (let j = -1; j <= 1; j++) {
           const m = mesh(
@@ -575,6 +584,8 @@ export function village(scene) {
       !courtSurface && o.material !== pool && o.material !== paper && o.material !== water;
     o.receiveShadow = !courtSurface;
   }
+  const artisanQuarter=buildLanternBenchmark(scene,artisanArt);
+  const valleyDepth=buildLanternDepth(scene,depthArt);
   // A single point cloud adds drifting fireflies along the banks.
   const dust=new T.InstancedMesh(new T.PlaneGeometry(.21,.21),new T.MeshBasicMaterial({
     map:halos,color:0xffcc68,transparent:true,depthWrite:false,blending:T.AdditiveBlending
@@ -600,16 +611,19 @@ export function village(scene) {
     lanterns(t,cam,arena)
     flowers()
     updateStreet(cam)
+    artisanQuarter?.userData.update?.(t)
+    valleyDepth?.userData.update?.(t)
     wind(q,t)
-    dust.count=arena?0:pick(90,230,380)
-    petals.count=arena?0:pick(54,135,230)
+    const opening=artisanQuarter&&q.z>10.45;
+    dust.count=arena?0:opening?pick(35,95,150):pick(90,230,380)
+    petals.count=arena?0:opening?pick(28,70,115):pick(54,135,230)
     ripple.value=t*pick(1,1.6,2.1)
     water.bumpMap.offset.y=t*.028
     petals.frustumCulled=false
     const warmth=1+pick(.025,.06,.1)*(Math.sin(t*4.7)+.37*Math.sin(t*10.1))
-    pool.opacity=.67*warmth
-    flame.opacity=.91*warmth
-    paper.color.setRGB(4.6*warmth,.88*warmth,.075)
+    pool.opacity=(depthArt?.36:.67)*warmth
+    flame.opacity=(depthArt?.61:.91)*warmth
+    paper.color.setRGB((depthArt?2.4:4.6)*warmth,.88*warmth,.12)
 
     dust.position.set(
       0.43 * Math.cos(t * 0.32),
@@ -634,12 +648,12 @@ export function village(scene) {
 
 // Each material uses one draw for all nearby houses of the same height.
 // Far roofs and walls share a simpler silhouette.
-function streets(scene){
+function streets(scene,artisan=false){
   const rows=[]
   for(const floors of [1,2]){
     const plots=[]
     for(const x of [-7.66,7.66]) for(const z of floors===1?[11,-15]:[2,-25])
-      plots.push(new T.Matrix4().makeTranslation(z<=-15?Math.sign(x)*13.2:x>0&&(z===11||z===2)?15.8:x,0,z))
+      if(!artisan||(z!==11&&z!==2))plots.push(new T.Matrix4().makeTranslation(z<=-15?Math.sign(x)*13.2:x>0&&(z===11||z===2)?15.8:x,0,z))
     const near=new T.Group(),far=new T.Group()
     house(near,0,0,floors)
     for(let i=0;i<floors;i++){

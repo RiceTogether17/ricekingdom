@@ -37,7 +37,7 @@ export const ropeShown=(z,cam)=>{
   return d>=4&&!(cam.y>5&&d<9)
 }
 
-export function festival(scene){
+export function festival(scene,artisan=false){
   const lantern=new T.Group()
   const skin=silk(),bronze=0xbc6a21,ink=0x28151b
   const profile=[[.12,-.36],[.23,-.305],[.29,-.18],[.31,0],[.29,.18],[.23,.305],[.12,.36]]
@@ -50,7 +50,7 @@ export function festival(scene){
   tube(lantern,0xaf1007,0,-.615,0,.038,.22,.063,7)
   batch(lantern)
   const lights=[],rope=group(scene),lines=[]
-  for(const line of ropes){
+  for(const line of artisan?[[15.6,5.95,.92,5.6,7],...ropes]:ropes){
     const [z,h,sag,width,count]=line
     const point=u=>ropePoint(line,u)
     const curve=new T.CatmullRomCurve3(Array.from({length:13},(_,i)=>point(i/6-1)))

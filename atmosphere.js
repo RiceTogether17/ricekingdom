@@ -179,14 +179,15 @@ export function lighting(scene, renderer) {
  vec3 v=normalize(dir);
  vec2 p=(v.xy/max(.2,-v.z)-vec2(.113,.307));
  float d=length(p);
- vec3 hue=mix(${bloom?"vec3(.96,.38,.21)":frost?"vec3(.068,.26,.43)":"vec3(.061,.165,.252)"},${bloom?"vec3(.14,.048,.23)":"vec3(.003,.007,.034)"},smoothstep(.01,.51,v.y));
+ vec3 hue=mix(${bloom?"vec3(.96,.38,.21)":frost?"vec3(.068,.26,.43)":"vec3(.044,.086,.161)"},${bloom?"vec3(.14,.048,.23)":"vec3(.003,.007,.034)"},smoothstep(.01,.51,v.y));
  float ridge=noise(v.xy*vec2(4.,19.))+.33*noise(v.xy*vec2(16.,45.));
- hue+=${bloom?"vec3(.58,.24,.18)":"vec3(.092,.116,.193)"}*smoothstep(.38,1.,ridge)*(1.-smoothstep(.1,.54,v.y));
+ hue+=${bloom?"vec3(.58,.24,.18)":frost?"vec3(.092,.116,.193)":"vec3(.072,.083,.142)"}*smoothstep(.38,1.,ridge)*(1.-smoothstep(.1,.54,v.y));
  ${frost?`float band=v.y-.32-.09*sin(6.*v.x+2.*v.z);
  hue+=vec3(.07,.77,.54)*exp(-abs(band)*10.)*(.24+.76*noise(vec2(51.*v.x,v.y*3.)));
  hue+=vec3(.19,.095,.54)*exp(-abs(band-.115)*12.);`:""}
  float cloud=sin(55.*v.y+3.*sin(8.*v.x))+sin(146.*v.y-14.*v.x)+.55*sin(320.*v.y+22.*v.x);
- hue+=vec3(.09,.44,.66)*exp(-d*5.7)*(.91+.09*cloud);
+ hue+=${!frost&&!bloom?"vec3(.065,.205,.32)":"vec3(.09,.44,.66)"}*exp(-d*5.7)*(.91+.09*cloud);
+ ${!frost&&!bloom?`hue+=vec3(.10,.045,.018)*exp(-pow((v.y-.035)*7.,2.))*(.30+.40*noise(v.xz*5.));`:""}
  vec2 lunar=p/.113;
  float mare=noise(lunar*3.8+vec2(5.4,1.1))*.64+noise(lunar*12.)*.25+noise(lunar*38.)*.11;
  float sphere=sqrt(max(0.,1.-dot(lunar,lunar)));
@@ -267,6 +268,10 @@ export function lighting(scene, renderer) {
     mist.push(m);
   }
   const fire = new T.PointLight(0xff993b, 4, 5, 1.6);
+  const artisanWarm=new T.Color(0xffc791), oldFog=new T.Color(0x314a67), slateFog=new T.Color(0x324354);
+  const shopLamp=!bloom&&!frost?new T.PointLight(0xffb65f,0,11,2):null;
+  if(shopLamp){shopLamp.position.set(-5.9,2.2,16.7);scene.add(shopLamp);}
+  const fixedLamp=new T.Vector3(3.34,2.0,22.7);
   scene.add(fire);
   return (cam, t, pos, title, impact, arena=false) => {
     const next=pick(512,1024,2048)
@@ -283,16 +288,29 @@ export function lighting(scene, renderer) {
     sky.position.copy(cam.position);
     key.intensity=arena?1.95:title?2.25:1.55;
     key.color.setHex(title?0xfff1e6:arena?0xffeee0:0xffd7af);
-    moon.intensity=arena?2.5:title?2.75:3.2;
-    ambient.intensity=arena?.88:bloom?1.18:frost?1.05:.88;
-    scene.fog.density=arena?.013:.031;
+    const villageDusk=!title&&!arena&&!bloom&&!frost?T.MathUtils.smoothstep(pos.z,9.8,13.6):0;
+    // Shape the artisan court with cool directional shadows and restrained
+    // warm window/lantern bounce instead of uniformly bright ambient light.
+    moon.intensity=arena?2.5:title?2.75:T.MathUtils.lerp(3.2,2.35,villageDusk);
+    ambient.intensity=arena?.88:bloom?1.18:frost?1.05:T.MathUtils.lerp(.88,.65,villageDusk);
+    if(villageDusk){key.intensity=T.MathUtils.lerp(key.intensity,1.36,villageDusk);key.color.lerp(artisanWarm,villageDusk);}
+
+    const deep=scene.userData.artisanDepth?1:0;
+    // Depth comes from real distance and desaturated atmosphere, not an
+    // opaque band hiding the monastery. Keep arena contrast for telegraphs.
+    scene.fog.density=arena?.013:deep?.0185:.031;
+    if(deep)scene.fog.color.copy(slateFog);else if(!bloom&&!frost)scene.fog.color.copy(oldFog);
     fire.position.set(pos.x - 2.15, 2.2, pos.z + .8);
-    fire.intensity = arena?1.6:(title ? 3.8 : 3.3) + Math.sin(t * 4) * 0.23 + Math.min(1,impact) * 7;
+    const anchored=deep*villageDusk;
+    fire.position.lerp(fixedLamp,anchored);
+    fire.distance=T.MathUtils.lerp(5,10,anchored);
+    fire.intensity = arena?1.6:T.MathUtils.lerp(title?3.8:3.3,9.0,anchored)+ Math.sin(t * 4) * 0.23 + Math.min(1,impact) * 7;
+    if(shopLamp)shopLamp.intensity=deep*10.5*villageDusk;
     mist.forEach((m, i) => {
       m.visible=!arena&&i%pick(4,2,1)===0;
       m.position.x = Math.sin(i * 21 + t * 0.133) * 7;
       m.material.opacity =
-        0.155 * T.MathUtils.smoothstep(cam.position.z - m.position.z, 6, 15);
+        (deep?.079:.155) * T.MathUtils.smoothstep(cam.position.z - m.position.z, 6, 15);
     });
   };
 }
