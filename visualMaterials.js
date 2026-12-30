@@ -31,7 +31,7 @@ export function pearlEnvironment() {
 // This is the same shader on all three LODs. It does not repaint the artwork.
 export function pearlFinish(material,giri=false) {
   material.envMap=pearlEnvironment();
-  material.envMapIntensity=.48;
+  material.envMapIntensity=.42;
   if(material.isMeshPhysicalMaterial)material.specularIntensity=.93;
   material.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace(
@@ -40,7 +40,7 @@ export function pearlFinish(material,giri=false) {
       float chroma=max(max(diffuseColor.r,diffuseColor.g),diffuseColor.b)-min(min(diffuseColor.r,diffuseColor.g),diffuseColor.b);
       float pearl=smoothstep(.30,.66,diffuseColor.b)*(1.-smoothstep(.13,.30,chroma));
       float glaze=smoothstep(.19,.45,diffuseColor.r)*smoothstep(.12,.32,diffuseColor.r-diffuseColor.g)*(1.-smoothstep(.25,.48,diffuseColor.b));
-      roughnessFactor=mix(roughnessFactor,clamp(roughnessFactor*.48,.20,.36),pearl*.92);
+      roughnessFactor=mix(roughnessFactor,clamp(roughnessFactor*.66,.30,.48),pearl*.88);
       roughnessFactor=mix(roughnessFactor,.34,glaze*.58);
       diffuseColor.rgb*=mix(vec3(1.),${giri?"vec3(1.,.90,.79)":"vec3(.90,.81,.73)"},glaze*.55);
       `
@@ -49,7 +49,7 @@ export function pearlFinish(material,giri=false) {
       metalnessFactor*=1.-max(pearl,glaze)*.88;
     `).replace("#include <normal_fragment_maps>",`
       #include <normal_fragment_maps>
-      normal=normalize(mix(normal,nonPerturbedNormal,pearl*.14));
+      normal=normalize(mix(normal,nonPerturbedNormal,pearl*.53+glaze*.11));
     `).replace("#include <opaque_fragment>",`
       float facing=max(0.,dot(normal,normalize(vViewPosition)));
       float rim=pow(clamp(1.-facing,0.,1.),2.);
@@ -61,11 +61,11 @@ export function pearlFinish(material,giri=false) {
       // Warm shallow scattering, not a white outline. Keep shadow depth.
       // Preserve the highlights and warmed shadows visible on the reference,
       // including soy around the rim, without bleaching the base texture.
-      outgoingLight+=diffuseColor.rgb*pearl*(rim*vec3(.07,.052,.037)+wrap*vec3(.11,.080,.055));
+      outgoingLight+=diffuseColor.rgb*pearl*(rim*vec3(.055,.046,.036)+wrap*vec3(.085,.068,.052));
       #if NUM_DIR_LIGHTS > 0
         vec3 halfVector=normalize(directionalLights[0].direction+normalize(vViewPosition));
         float gloss=pow(max(0.,dot(normal,halfVector)),56.);
-        outgoingLight+=gloss*(pearl*.13+glaze*.09)*vec3(1.,.94,.86);
+        outgoingLight+=gloss*(pearl*.09+glaze*.09)*vec3(1.,.94,.86);
         // Soft light across the warm and cool sides of the curved grain.
         float side=smoothstep(-.62,.72,normal.x);
         vec3 bounce=mix(vec3(.33,.16,.05),vec3(.08,.29,.5),side);
@@ -74,6 +74,6 @@ export function pearlFinish(material,giri=false) {
       #include <opaque_fragment>
     `);
   };
-  material.customProgramCacheKey=()=> "reference-pearl-finish-v3-"+(giri?"giri":"riku");
+  material.customProgramCacheKey=()=> "reference-pearl-finish-v4-"+(giri?"giri":"riku");
   return material;
 }

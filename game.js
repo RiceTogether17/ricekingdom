@@ -15,6 +15,8 @@ import { lighting, glowMap } from "./atmosphere.js";
 import * as T from "three";
 import { group, tube, mesh, ball, box, pi, gold, dark, batch } from "./models.js";
 import { village } from "./village.js";
+import { loadLanternBenchmark } from "./lanternBenchmark.js";
+import { loadLanternDepth } from "./lanternDepth.js";
 import { create, goal, grainCount, step, coins, open, clamp, attacks, attackProfile, exposed, retry, troopRoles, wave, waveClear, captainClear, currentThreat, guarded, active as enemyActive, canShow, lanternClear, gardenClear, chapterRoles } from "./quest.js";
 import { followCamera, target, occlusion, fadeFor, LITTLE, inGuardianArena } from "./camera.js";
 import { touchStick, pressButton, holdButton, CHARGE_MS } from "./controls.js";
@@ -39,7 +41,8 @@ const scene = new T.Scene(),
   cam = new T.PerspectiveCamera(46, 1, 0.1, 145);
 const illuminate = lighting(scene, renderer);
 await progress(32);
-const { petals, arch } = village(scene);
+const [artisanArt,depthArt]=world.id==="village"?await Promise.all([loadLanternBenchmark(),loadLanternDepth()]):[null,null];
+const { petals, arch } = village(scene,artisanArt,depthArt);
 const landscape=scenery(scene);
 await progress(62);
 const [bakedRiku,bakedGiri] = await Promise.all([loadRikuSculpt(),loadGiriSculpt()]);
@@ -755,7 +758,7 @@ function draw(dt) {
   present(scene,cam,time,ending?cam.position.distanceTo(riku.root.position):0);
 }
 renderer.info.autoReset=false
-const stats=window.riceStats={calls:0,quality:"",triangles:0,rikuSculpt:!!bakedRiku,giriSculpt:!!bakedGiri,combat:{}}
+const stats=window.riceStats={calls:0,quality:"",triangles:0,rikuSculpt:!!bakedRiku,giriSculpt:!!bakedGiri,lanternBenchmark:!!artisanArt,lanternDepth:!!depthArt,combat:{}}
 let raf=0
 function frame(now) {
  if(document.hidden)return
