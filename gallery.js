@@ -1,4 +1,5 @@
 import * as T from "three";
+import { galleryDistance } from "./layout.js";
 import { poseHero } from "./heroes.js";
 import { poseDino } from "./dinosaurs.js";
 import { group, mesh, tube, pi } from "./models.js";
@@ -151,10 +152,7 @@ export function gallery(actors, scene, present, hdr=true) {
       }
       cam.aspect = innerWidth / innerHeight;
       cam.fov = index < 2 ? 16 : 31;
-      const distance =
-        index < 2
-          ? Math.max(9.2, 7.85 / cam.aspect)
-          : Math.max(5.25, 4.8 / cam.aspect);
+      const distance=galleryDistance(index,cam.aspect,yaw);
       cam.position.set(
         0,
         0.945 + distance * Math.sin(tilt),

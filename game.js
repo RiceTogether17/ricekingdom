@@ -10,7 +10,7 @@ import {quality,levels,pick,detect,select,adapt,textures} from "./quality.js";
 import { gallery } from "./gallery.js";
 import { dino, poseDino, troopDino } from "./dinosaurs.js";
 import { hero, poseHero } from "./heroes.js";
-import { loadRikuSculpt, loadGiriSculpt } from "./rikuSculpt.js";
+import { loadRikuStudio, loadGiriStudio } from "./studioCast.js";
 import { lighting, glowMap } from "./atmosphere.js";
 import * as T from "three";
 import { group, tube, mesh, ball, box, pi, gold, dark, batch } from "./models.js";
@@ -45,7 +45,7 @@ const [artisanArt,depthArt]=world.id==="village"?await Promise.all([loadLanternB
 const { petals, arch } = village(scene,artisanArt,depthArt);
 const landscape=scenery(scene);
 await progress(62);
-const [bakedRiku,bakedGiri] = await Promise.all([loadRikuSculpt(),loadGiriSculpt()]);
+const [bakedRiku,bakedGiri] = await Promise.all([loadRikuStudio(),loadGiriStudio()]);
 const riku = hero(scene, false, bakedRiku),
   giri = hero(scene, true, bakedGiri),
   foes = bloom ? ["little","guardian",...troopRoles,...chapterRoles].map(role=>lotusDino(scene,role)) : frost ? ["little","guardian",...troopRoles,...chapterRoles].map(role=>frostDino(scene,role)) : [dino(scene, false), dino(scene, true), ...[...troopRoles,...chapterRoles].map(role=>troopDino(scene,role))];
@@ -569,7 +569,7 @@ function update(dt) {
 let follow=null
 // Riku's own surfaces, set up once so he can fade without a shader change mid-fight.
 const rikuSkin=new Set()
-riku.body.traverse(o=>{if(o.isSkinnedMesh)rikuSkin.add(o.material)})
+riku.body.traverse(o=>{if(o.isSkinnedMesh||o.userData.studioCast)rikuSkin.add(o.material)})
 
 let fade=0
 clearFade=()=>{fade=0;for(const m of rikuSkin){m.opacity=1;m.transparent=false}}
@@ -607,7 +607,7 @@ function draw(dt) {
         Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 22));
   poseHero(riku, q, time, dt);
   poseHero(giri, title?null:q.giri, time, dt);
-  if(title){if(riku.integrated)riku.detail(Math.max(1,quality.tier));if(giri.integrated)giri.detail(Math.max(1,quality.tier));}
+  if(title){if(riku.integrated)riku.detail(2);if(giri.integrated)giri.detail(2);}
   if(q.wardFlash&&!title)giri.hands[0].rotation.z=-.85;
   const swing=q.won?0:q.swing
   const action=q.strike?attacks[q.strike.kind]:null;
@@ -758,7 +758,7 @@ function draw(dt) {
   present(scene,cam,time,ending?cam.position.distanceTo(riku.root.position):0);
 }
 renderer.info.autoReset=false
-const stats=window.riceStats={calls:0,quality:"",triangles:0,rikuSculpt:!!bakedRiku,giriSculpt:!!bakedGiri,lanternBenchmark:!!artisanArt,lanternDepth:!!depthArt,combat:{}}
+const stats=window.riceStats={calls:0,quality:"",triangles:0,rikuSculpt:!!bakedRiku,giriSculpt:!!bakedGiri,studioCast:!!bakedRiku?.studio&&!!bakedGiri?.studio,lanternBenchmark:!!artisanArt,lanternDepth:!!depthArt,combat:{}}
 let raf=0
 function frame(now) {
  if(document.hidden)return
