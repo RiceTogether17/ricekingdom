@@ -11,3 +11,12 @@ export const BRAZIERS = [
   [-5.3, -26.6],
   [5.3, -26.6],
 ];
+
+// In the character gallery, the diagonal sheathed sword projects farther
+// sideways at a three-quarter angle than it does face-on. Preserve the
+// face-on comparison framing and give the sword room on narrow screens.
+export function galleryDistance(index,aspect,yaw) {
+  const distance=index<2?Math.max(9.2,7.85/aspect):Math.max(5.25,4.8/aspect);
+  const fit=index===0&&aspect<.85?1+.13*Math.abs(Math.sin(yaw)):1;
+  return distance*fit;
+}
